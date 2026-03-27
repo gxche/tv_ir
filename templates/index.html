@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TV Remote Control</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --border: #0f3460;
+    --primary: #e94560;
+    --success: #4caf50;
+    --warn: #ff9800;
+    --muted: #555;
+    --text: #eee;
+    --text-dim: #aaa;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  h1 { text-align: center; font-size: 1.4rem; margin-bottom: 8px; letter-spacing: 1px; }
+  #status-bar {
+    text-align: center;
+    font-size: 0.8rem;
+    margin-bottom: 24px;
+    color: var(--text-dim);
+  }
+  #status-bar span { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--muted); }
+  #status-bar.connected span { background: var(--success); }
+  #status-bar.disconnected span { background: var(--primary); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); margin-bottom: 16px; }
+
+  /* Control buttons */
+  .control-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .ctrl-btn {
+    background: var(--border);
+    color: var(--text);
+    border: none;
+    border-radius: var(--radius);
+    padding: 20px 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+  .ctrl-btn:hover  { background: #1a4a7a; }
+  .ctrl-btn:active { transform: scale(0.95); }
+  .ctrl-btn.power  { background: #3a1a2a; }
+  .ctrl-btn.power:hover { background: #5a2a3a; }
+  .ctrl-btn.loading { pointer-events: none; opacity: 0.6; }
+  .ctrl-btn:disabled { pointer-events: none; opacity: 0.35; }
+  .ctrl-btn .icon { display: block; font-size: 1.4rem; margin-bottom: 4px; }
+
+  /* Learn panel */
+  .learn-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .learn-row:last-child { border-bottom: none; }
+  .learn-row .label { flex: 1; font-size: 0.95rem; }
+  .badge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: var(--muted);
+    color: #aaa;
+    white-space: nowrap;
+  }
+  .badge.learned { background: #1a3a1a; color: var(--success); }
+  .badge.learning { background: #3a2a00; color: var(--warn); }
+  .learn-btn {
+    background: var(--border);
+    color: var(--text);
+    border: none;
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .learn-btn:hover { background: #1a4a7a; }
+  .learn-btn:disabled { opacity: 0.4; pointer-events: none; }
+  .learn-btn.learning { background: #3a2a00; color: var(--warn); }
+
+  /* Spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  /* Toast */
+  #toast-container {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 999;
+    pointer-events: none;
+  }
+  .toast {
+    background: #222;
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    border-left: 4px solid var(--muted);
+    opacity: 1;
+    transition: opacity 0.4s;
+    pointer-events: auto;
+  }
+  .toast.success { border-color: var(--success); }
+  .toast.error   { border-color: var(--primary); }
+  .toast.info    { border-color: #4fc3f7; }
+  .toast.fade    { opacity: 0; }
+
+  @media (max-width: 400px) {
+    .control-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>📺 TV Remote</h1>
+<div id="status-bar" class="disconnected">
+  <span></span><span id="status-text">連線中...</span>
+</div>
+
+<div class="card">
+  <h2>控制</h2>
+  <div class="control-grid">
+    <button class="ctrl-btn" id="btn-up" onclick="sendCommand('up')" disabled>
+      <span class="icon">⏮</span>上一台
+    </button>
+    <button class="ctrl-btn" id="btn-down" onclick="sendCommand('down')" disabled>
+      <span class="icon">⏭</span>下一台
+    </button>
+    <button class="ctrl-btn power" id="btn-power" onclick="sendCommand('power')" disabled>
+      <span class="icon">⏻</span>開關機
+    </button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>學習遙控器訊號</h2>
+  <div class="learn-row">
+    <span class="label">⏮ 上一台</span>
+    <span class="badge" id="badge-up">未學習</span>
+    <button class="learn-btn" id="learn-up" onclick="learnCode('up')">學習</button>
+  </div>
+  <div class="learn-row">
+    <span class="label">⏭ 下一台</span>
+    <span class="badge" id="badge-down">未學習</span>
+    <button class="learn-btn" id="learn-down" onclick="learnCode('down')">學習</button>
+  </div>
+  <div class="learn-row">
+    <span class="label">⏻ 開關機</span>
+    <span class="badge" id="badge-power">未學習</span>
+    <button class="learn-btn" id="learn-power" onclick="learnCode('power')">學習</button>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+  let isLearning = false;
+
+  async function init() {
+    await refreshCodes();
+    setInterval(refreshCodes, 10000);
+  }
+
+  async function refreshCodes() {
+    try {
+      const res = await fetch('/codes');
+      if (!res.ok) {
+        setConnected(false);
+        return;
+      }
+      setConnected(true);
+      const codes = await res.json();
+      updateBadge('power', codes.power);
+      updateBadge('up',    codes.up);
+      updateBadge('down',  codes.down);
+      updateControlButtons(codes);
+    } catch {
+      setConnected(false);
+    }
+  }
+
+  function setConnected(ok) {
+    const bar = document.getElementById('status-bar');
+    const txt = document.getElementById('status-text');
+    bar.className = ok ? 'connected' : 'disconnected';
+    txt.textContent = ok ? 'Arduino 已連接' : 'Arduino 未連接';
+  }
+
+  function updateBadge(key, code) {
+    const el = document.getElementById('badge-' + key);
+    if (code) {
+      const d = new Date(code.learned_at).toLocaleString('zh-TW');
+      el.textContent = code.protocol_name;
+      el.className = 'badge learned';
+      el.title = '學習時間：' + d;
+    } else {
+      el.textContent = '未學習';
+      el.className = 'badge';
+      el.title = '';
+    }
+  }
+
+  function updateControlButtons(codes) {
+    ['up', 'down', 'power'].forEach(k => {
+      document.getElementById('btn-' + k).disabled = (!codes[k] || isLearning);
+    });
+  }
+
+  async function sendCommand(button) {
+    const btn = document.getElementById('btn-' + button);
+    btn.classList.add('loading');
+    try {
+      const res = await fetch('/send/' + button, { method: 'POST' });
+      const data = await res.json();
+      if (data.status === 'ok') {
+        showToast('已送出指令', 'success');
+      } else {
+        showToast('錯誤：' + data.message, 'error');
+      }
+    } catch {
+      showToast('網路錯誤', 'error');
+    } finally {
+      btn.classList.remove('loading');
+    }
+  }
+
+  async function learnCode(button) {
+    if (isLearning) return;
+    isLearning = true;
+
+    const btn = document.getElementById('learn-' + button);
+    const badge = document.getElementById('badge-' + button);
+    const origText = btn.textContent;
+
+    btn.innerHTML = '<span class="spinner"></span>等待中…';
+    btn.classList.add('learning');
+    btn.disabled = true;
+    badge.textContent = '學習中';
+    badge.className = 'badge learning';
+
+    // Disable all other learn buttons and control buttons
+    ['up', 'down', 'power'].forEach(k => {
+      if (k !== button) document.getElementById('learn-' + k).disabled = true;
+      document.getElementById('btn-' + k).disabled = true;
+    });
+
+    showToast('請在 5 秒內按下遙控器按鈕…', 'info');
+
+    try {
+      const res = await fetchWithTimeout('/learn/' + button, { method: 'POST' }, 8000);
+      const data = await res.json();
+      if (data.status === 'ok') {
+        showToast('學習成功！協議：' + data.code.protocol_name, 'success');
+        await refreshCodes();
+      } else {
+        showToast('學習失敗：' + data.message, 'error');
+        badge.textContent = '未學習';
+        badge.className = 'badge';
+      }
+    } catch (e) {
+      showToast('學習逾時或網路錯誤', 'error');
+      badge.textContent = '未學習';
+      badge.className = 'badge';
+    } finally {
+      isLearning = false;
+      btn.innerHTML = origText;
+      btn.classList.remove('learning');
+      btn.disabled = false;
+      ['up', 'down', 'power'].forEach(k => {
+        document.getElementById('learn-' + k).disabled = false;
+      });
+      await refreshCodes();
+    }
+  }
+
+  function fetchWithTimeout(url, options, ms) {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), ms);
+    return fetch(url, { ...options, signal: controller.signal })
+      .finally(() => clearTimeout(id));
+  }
+
+  function showToast(msg, type = 'info') {
+    const container = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = msg;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('fade');
+      setTimeout(() => el.remove(), 400);
+    }, 3000);
+  }
+
+  init();
+</script>
+</body>
+</html>
