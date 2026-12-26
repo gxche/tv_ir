@@ -1,0 +1,20 @@
+# 必須和 Owncast 在同一個 Docker 網路，外掛以 http://tv-remote:5000 連線。設定值見 .env.example
+name: tv-remote
+services:
+  tv-remote:
+    build: .
+    image: tv-remote:local
+    container_name: tv-remote
+    restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    group_add: ["${DIALOUT_GID:-20}"]   # 主機的 dialout 群組，才能開序列埠
+    volumes: ["./data:/data"]           # 學到的按鍵碼、頻道表、目前頻道
+    devices: ["${SERIAL_DEVICE:?請在 .env 設定 Arduino 的序列埠}:/dev/ttyUSB0"]
+    networks: [owncast]                 # 不對主機開埠，只有 Owncast 連得到
+    logging:
+      options: {max-size: 2m, max-file: "2"}
+networks:
+  owncast:
+    external: true
+    name: ${OWNCAST_NETWORK:-owncast_default}

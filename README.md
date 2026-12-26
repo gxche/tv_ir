@@ -1,164 +1,91 @@
-# TV IR 控制器 — 安裝說明
+# TV Remote — Owncast 紅外線遙控外掛
 
-透過網頁按鈕，用 Arduino + 紅外線發射器控制電視的上一台、下一台、開關機。
+把機上盒接到 [Owncast](https://owncast.online) 直播，再用這個外掛讓觀眾直接在直播頁上轉台、開關機。紅外線由 Arduino 發射。
 
----
+外掛會接管整個觀看頁，換成全黑滿版的電視介面：
 
-## 系統需求
+- 手機直放時上下滑動換台，會先預告要轉到哪一台，放開才送出
+- 頻道表、數字鍵、OK 與上下鍵、開關機（關機要按兩次）
+- 聊天室：手機直放時電視在上、聊天在下；橫放與電腦在右側
+- 後台「遙控器設定」分頁：學習實體遙控器的按鍵、編輯頻道表
 
-| 項目 | 規格 |
-|------|------|
-| 作業系統 | Windows 10 / 11（64 位元） |
-| Python | 3.10 以上 |
-| Arduino IDE | 2.x |
-| 硬體 | Arduino Uno |
-| IR 發射器 | 接 D8 |
-| IR 接收器 | 接 D6 |
+> 能打開直播頁的人都能轉台和關機，而且所有觀眾看到的畫面會一起換。請只在家用網路或 VPN 內使用。
 
----
-
-## 第一步　安裝 Python
-
-1. 前往 <https://www.python.org/downloads/> 下載最新版 Python（3.10 以上）
-2. 執行安裝程式
-   > ⚠️ **重要**：勾選「**Add Python to PATH**」後再按 Install Now
-3. 安裝完成後開啟命令提示字元（CMD）驗證：
-   ```
-   python --version
-   ```
-   應顯示版本號，例如 `Python 3.12.x`
-
----
-
-## 第二步　下載專案檔案
-
-將整個 `tv_ir` 資料夾複製到此電腦，例如放到：
+## 架構
 
 ```
-C:\tv_ir\
+觀看頁 ─→ Owncast（plugin/）─→ 遙控服務（service/）─USB→ Arduino（firmware/）─紅外線→ 機上盒
 ```
 
-資料夾內應包含：
+| 路徑 | 內容 |
+|---|---|
+| `plugin/` | Owncast 外掛：觀看頁介面、後台設定頁、轉送指令 |
+| `service/` | 遙控服務（Python、Docker），負責序列埠、按鍵碼與頻道表 |
+| `firmware/tv_ir/` | Arduino 韌體 |
+| `build_plugin.py` | 把 `plugin/` 打包成 `tv-remote.ocpkg` |
+| `tests/` | 用假的 Arduino 測試服務 |
+| `DESIGN.md` | 介面設計規則 |
 
+## 需求
+
+- Owncast 0.3.0（在此版本開發與測試；介面依賴它的頁面結構，其他版本可能要調整），以 Docker 執行
+- 接 Arduino 的 Linux 主機，與 Owncast 同一台
+- Arduino Uno、紅外線發射模組、紅外線接收模組
+- 遙控器須為標準 NEC 格式，其他格式韌體無法重送
+
+直播畫面的來源（例如 HDMI 擷取卡推流）不在這個專案內。
+
+## 安裝
+
+### 1. Arduino
+
+| 模組 | VCC | GND | 訊號腳 |
+|---|---|---|---|
+| 接收器（學習用） | 5V | GND | OUT → **D6** |
+| 發射器 | 5V | GND | IN → **D8** |
+
+在 Arduino IDE 安裝 `IRremote` 函式庫，開啟 `firmware/tv_ir/tv_ir.ino`，選 Arduino Uno 後上傳。發射器要對著機上盒。
+
+### 2. 遙控服務
+
+在 Owncast 主機上：
+
+```sh
+cd service
+cp .env.example .env     # 依註解改成自己的序列埠與網路名稱
+mkdir -p data            # 擁有者要和 .env 的 PUID／PGID 相同
+docker compose up -d --build
 ```
-tv_ir.ino          ← Arduino 程式
-server.py          ← 網頁伺服器
-requirements.txt
-templates/
-  index.html
+
+服務不對主機開埠，只有同一個 Docker 網路內的 Owncast 連得到。
+
+### 3. 外掛
+
+```sh
+python build_plugin.py   # 產生 tv-remote.ocpkg
 ```
 
----
+到 Owncast 後台的外掛頁上傳 `tv-remote.ocpkg`，啟用並同意權限。
 
-## 第三步　安裝 Python 套件
+### 4. 學習按鍵與頻道
 
-開啟命令提示字元，依序執行：
+在後台打開「遙控器設定」，按「依序學習未完成的按鍵」，把遙控器對準接收器照提示按，再填入頻道表。數字鍵 0–9 都學完才能直接選台。
 
-```bat
-cd C:\tv_ir
-pip install -r requirements.txt
+## 更新外掛
+
+打包後重新上傳。若直接覆寫主機上的 `.ocpkg`，執行中的外掛會失效（`not a valid zip file`），要到後台停用再啟用。按鍵碼與頻道表存在 `service/data/`，不受影響。
+
+## 使用限制
+
+- 轉台後直播畫面約十幾秒才跟上，這是編碼與 HLS 緩衝的延遲。
+- 用實體遙控器轉台時，網頁不知道目前是哪一台。
+- 選台會送出補零的三位數，例如第 2 台送 `002`。
+- 電源是同一個切換鍵，機上盒已開機時再送一次會變成關機。
+
+## 開發
+
+```sh
+python -m unittest discover tests
 ```
 
-出現 `Successfully installed ...` 即代表成功。
-
----
-
-## 第四步　燒錄 Arduino 程式
-
-1. 安裝 Arduino IDE：<https://www.arduino.cc/en/software>
-2. 安裝 IRremote 函式庫：
-   - Arduino IDE → 工具 → 管理函式庫
-   - 搜尋 `IRremote` → 安裝（作者：shirriff、z3t0、ArminJo）
-3. 用 USB 線接上 Arduino Uno
-4. 開啟 `tv_ir.ino`
-5. 選擇：開發板 `Arduino Uno`、序列埠：對應的 COM 埠（裝置管理員可查）
-6. 點按上傳（→），看到「上傳完畢」即完成
-
----
-
-## 第五步　接線確認
-
-**IR 接收器**（學習用）
-
-| 接收器腳位 | 接到 Arduino |
-|-----------|-------------|
-| VCC | 5V |
-| GND | GND |
-| OUT | **D6** |
-
-**IR 發射器**（發射用）
-
-| 發射器腳位 | 接到 Arduino |
-|-----------|-------------|
-| VCC | 5V |
-| GND | GND |
-| IN | **D8** |
-
----
-
-## 第六步　啟動伺服器
-
-1. 確認 Arduino 已用 USB 線接上電腦
-2. 開啟命令提示字元：
-   ```bat
-   cd C:\tv_ir
-   python server.py
-   ```
-3. 看到下列訊息即代表成功：
-   ```
-   [INFO] Connected to Arduino on COM7
-   * Running on http://0.0.0.0:5000
-   ```
-
----
-
-## 第七步　使用網頁介面
-
-在瀏覽器輸入：
-
-| 使用裝置 | 網址 |
-|---------|------|
-| 本機 | `http://127.0.0.1:5000` |
-| 手機 / 其他裝置 | `http://192.168.x.x:5000`（參考伺服器顯示的 IP） |
-
----
-
-## 第八步　學習遙控器訊號
-
-1. 開啟網頁，依序點按「學習上一台」「學習下一台」「學習開關機」
-2. 每次點按後，將遙控器對準 IR 接收器，按下對應按鍵
-3. 畫面顯示「學習完成」即可
-4. 訊號儲存於 `ir_codes.json`，下次啟動不需重新學習
-
----
-
-## 開機自動啟動（選用）
-
-1. 建立 `start.bat`，內容如下：
-   ```bat
-   @echo off
-   cd /d C:\tv_ir
-   python server.py
-   ```
-
-2. 按 `Win + R`，輸入 `shell:startup`，按 Enter 開啟啟動資料夾
-
-3. 將 `start.bat` 的捷徑放入該資料夾
-
-之後每次開機，伺服器會自動在背景執行。
-
----
-
-## 常見問題
-
-**Q：出現「Arduino not detected」**
-A：確認 USB 線已插上，且 Arduino 驅動程式已安裝。到「裝置管理員」→「連接埠」確認有 COM 埠出現。
-
-**Q：出現「pip 不是內部命令」**
-A：Python 安裝時未勾選 Add to PATH，請重新安裝 Python。
-
-**Q：網頁打不開**
-A：確認 `server.py` 仍在執行中，且防火牆未封鎖 5000 埠。
-
-**Q：按鈕按下後電視無反應**
-A：重新學習一次，學習時遙控器距離 IR 接收器約 5–10 公分。
+早期版本是在 Windows 執行的獨立網頁遙控器，已由本外掛取代，仍可從 commit `4501e45` 取得。

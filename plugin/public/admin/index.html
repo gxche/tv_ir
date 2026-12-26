@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>遙控器設定</title>
+<style>
+  body { margin: 0; padding: 4px 16px 32px; max-width: 760px; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 16px 0; }
+  .key { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 8px; }
+  .key.on { border-color: #6544e9; box-shadow: 0 0 0 1px #6544e9; }
+  .key b { font-size: 16px; } .key span { font-size: 13px; opacity: .75; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 260px; font: 15px/1.6 ui-monospace, Consolas, monospace; }
+  [role=status] { min-height: 1.6em; font-weight: 600; }
+</style></head><body>
+<h2>學習遙控器按鍵</h2>
+<p>按「依序學習」後，把遙控器對準 Arduino 擴充板上的黑色接收器（約 5 到 10 公分），照提示各按一下。</p>
+<button id="all" type="button">依序學習未完成的按鍵</button> <button id="stop" type="button" class="secondary" hidden>停止</button>
+<p id="msg" role="status"></p>
+<div class="keys" id="keys"></div>
+<h2>頻道表</h2>
+<p>一行一台：號碼、空格、名稱。觀眾會在播放器下方看到這些按鈕。</p>
+<label for="ch">頻道</label>
+<textarea id="ch" placeholder="2 中視新聞"></textarea>
+<p><button id="save" type="button">儲存頻道表</button> <span id="saved" role="status"></span></p>
+<script>
+const $ = (id) => document.getElementById(id);
+const NAMES = { power: "電源", up: "頻道 +", down: "頻道 −", ok: "OK", nav_up: "上鍵 ▲", nav_down: "下鍵 ▼" };
+const label = (k) => NAMES[k] || "數字 " + k;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let state, run = 0, active = null;
+
+async function api(path, body) {
+  const r = await fetch("/plugins/tv-remote" + path, path === "/api/state" ? {} : { method: "POST", headers: { "X-TV-Remote": "1", "Content-Type": "application/json" }, body });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error);
+  return d;
+}
+function draw() {
+  $("keys").replaceChildren(...state.keys.map((k) => {
+    const row = document.createElement("div"), left = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"), btns = document.createElement("div");
+    const done = state.learned.includes(k);
+    row.className = "key" + (k === active ? " on" : "");
+    b.textContent = label(k); s.textContent = k === active ? "等待訊號" : done ? "已學習" : "未學習";
+    left.append(b, document.createElement("br"), s);
+    const add = (t, fn) => { const x = document.createElement("button"); x.type = "button"; x.className = "secondary"; x.textContent = t; x.disabled = !!active; x.onclick = fn; btns.append(x); };
+    if (done) add("測試", () => api("/admin/api/key/" + k).then(() => { $("msg").textContent = "已發射「" + label(k) + "」"; }, (e) => { $("msg").textContent = e.message; }));
+    else add("學習", () => learn([k]));
+    if (done) s.onclick = () => active || learn([k]), s.title = "點一下重新學習", s.style.cursor = "pointer";
+    row.append(left, btns);
+    return row;
+  }));
+}
+async function learn(keys) {
+  const me = ++run;
+  $("all").disabled = true; $("stop").hidden = false;
+  try {
+    for (const k of keys) {
+      for (let tries = 0; ; tries++) {
+        active = k; draw();
+        $("msg").textContent = "請按遙控器的「" + label(k) + "」" + (tries ? "（" + state.learning.message + "）" : "");
+        state = await api("/admin/api/learn/" + k);
+        while (state.learning.status === "waiting") { await sleep(350); state = await api("/api/state"); }
+        if (me !== run) return;
+        if (state.learning.status === "ok") break;
+        if (tries === 5) throw new Error("「" + label(k) + "」學習失敗：" + state.learning.message);
+      }
+      $("msg").textContent = "「" + label(k) + "」完成"; active = null; draw();
+      await sleep(900);   // 讓手指離開按鍵，避免下一鍵收到同一個訊號
+      if (me !== run) return;
+    }
+    $("msg").textContent = "全部完成，可以按「測試」確認";
+  } catch (e) { $("msg").textContent = e.message; }
+  finally { if (me === run) { active = null; $("all").disabled = false; $("stop").hidden = true; draw(); } }
+}
+$("all").onclick = () => { const todo = state.keys.filter((k) => !state.learned.includes(k)); todo.length ? learn(todo) : $("msg").textContent = "所有按鍵都學習過了"; };
+$("stop").onclick = () => { run++; active = null; $("all").disabled = false; $("stop").hidden = true; $("msg").textContent = "已停止"; draw(); };
+$("save").onclick = async () => {
+  try {
+    const rows = $("ch").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+      const m = l.match(/^(\d{1,3})\s+(.+)$/);
+      if (!m) throw new Error("這一行格式不對：" + l);
+      return { number: +m[1], name: m[2] };
+    });
+    state = await api("/admin/api/channels", JSON.stringify(rows));
+    $("saved").textContent = "已儲存 " + state.channels.length + " 台";
+  } catch (e) { $("saved").textContent = e.message; }
+};
+api("/api/state").then((d) => { state = d; $("ch").value = d.channels.map((c) => c.number + " " + c.name).join("\n"); draw(); }, (e) => { $("msg").textContent = e.message; });
+</script></body></html>

@@ -32,3 +32,9 @@
 *.app
 
 ir_codes.json
+
+# TV Remote
+data/
+.env
+*.ocpkg
+__pycache__/
