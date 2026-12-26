@@ -62,9 +62,9 @@ html.kt .vjs-owncast .vjs-big-play-button .vjs-icon-placeholder::before { conten
 #tv-remote *, #tv-remote *::before { box-sizing: border-box; min-width: 0; }
 #tv-remote [hidden] { display: none !important; }
 #tv-remote h1, #tv-remote h2, #tv-remote p { margin: 0; color: inherit; font-family: inherit; }
-#tv-remote button { pointer-events: auto; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#tv-remote :is(button, .kt-rec) { pointer-events: auto; text-decoration: none; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #tv-remote button:disabled { opacity: .4; cursor: default; }
-#tv-remote button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#tv-remote :is(button, .kt-rec):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #tv-remote svg { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #tv-remote .kt-top { position: absolute; inset: 0 0 auto; height: 56px; padding: 0 76px 0 var(--kt-gap); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #tv-remote .kt-site { font-size: 20px; font-weight: 700; line-height: 1.2; }
@@ -82,14 +82,14 @@ html.kt .vjs-owncast .vjs-big-play-button .vjs-icon-placeholder::before { conten
 #tv-remote .kt-msg.bad { color: #ffaba3; }
 
 #tv-remote .kt-rail { position: absolute; right: 10px; bottom: calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 8px; transition: opacity .25s; }
-#tv-remote .kt-rail button { width: 72px; min-height: 64px; padding: 6px 0; display: grid; justify-items: center; align-content: center; gap: 5px; border-radius: 12px; font-size: 14px; font-weight: 500; line-height: 1.2; }
+#tv-remote .kt-rail :is(button, a) { width: 72px; min-height: 64px; padding: 6px 0; display: grid; justify-items: center; align-content: center; gap: 5px; border-radius: 12px; font-size: 14px; font-weight: 500; line-height: 1.2; }
 #tv-remote .kt-rail svg { width: 30px; height: 30px; }
 #tv-remote .kt-rail [data-open="pad"] svg { stroke-width: 3.4; }
-#tv-remote .kt-rail button:hover:not(:disabled) { background: var(--kt-key); }
+#tv-remote .kt-rail :is(button:hover:not(:disabled), a:hover) { background: var(--kt-key); }
 #tv-remote .kt-rail button[aria-pressed="true"] { background: #fff; color: #000; }
 #tv-remote .kt-chat { position: relative; }
 #tv-remote .kt-badge { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--kt-red); color: #fff; font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
-html.kt-en #tv-remote .kt-rail button { font-size: 13px; }
+html.kt-en #tv-remote .kt-rail :is(button, a) { font-size: 13px; }
 #tv-remote .kt-power.confirm, #tv-remote .kt-power.confirm:hover { background: var(--kt-red) !important; }
 
 #tv-remote .kt-hint { position: absolute; left: 50%; top: calc(var(--kt-tv-top) + var(--kt-tv-shift) + var(--kt-tv-h) + 14px); transform: translateX(-50%); padding: 10px 18px; border-radius: 99px; background: var(--kt-key); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .15s; }
@@ -124,6 +124,8 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 
 /* 直式：電視上下留黑，控制放在黑底上 */
 @media (max-aspect-ratio: 78/100), (max-width: 480px) {
+  #tv-remote .kt-rail { gap: 4px; }   /* 五個鍵要放在電視畫面下方 */
+  #tv-remote .kt-rail :is(button, a) { min-height: 58px; }
   html.kt [class*="__mainColumn"] > *:first-child { height: var(--kt-tv-h); margin-top: var(--kt-tv-top); transform: translateY(var(--kt-tv-shift)); transition: transform .22s ease-out; }
   html.kt.kt-open [class*="__mainColumn"] > *:first-child { transform: none; }
   html.kt.kt-open #tv-remote :is(.kt-now, .kt-rail) { visibility: hidden; }
@@ -139,20 +141,20 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
   #tv-remote .kt-now { right: auto; max-width: min(440px, 55vw); bottom: 64px; padding: 8px 24px 12px 18px; border-radius: 14px; background: #000000eb; }
   #tv-remote .kt-msg:empty { display: none; }
   #tv-remote .kt-rail { right: 28px; bottom: 64px; }
-  #tv-remote .kt-rail button:not([aria-pressed="true"]) { background: #000000eb; }
+  #tv-remote .kt-rail :is(button:not([aria-pressed="true"]), a) { background: #000000eb; }
   #tv-remote .kt-hint { top: 24px; }
   #tv-remote .kt-sheet { left: auto; right: 116px; bottom: 64px; width: min(620px, calc(100% - 144px)); max-height: calc(100dvh - 140px); border-radius: 18px; padding-bottom: 14px; }
   #tv-remote .kt-sheet[data-show="pad"] { width: 340px; }
   #tv-remote .kt-list { grid-template-columns: repeat(3, 1fr); }
   html.kt.kt-idle :is(.global-header, #tv-remote .kt-top, #tv-remote .kt-now, #tv-remote .kt-rail) { opacity: 0; }
-  html.kt.kt-idle #tv-remote button { pointer-events: none; }
+  html.kt.kt-idle #tv-remote :is(button, a) { pointer-events: none; }
   html.kt.kt-idle #player { cursor: none; }
 }
 /* 手機橫放：高度很矮，縮成一行 */
 @media (min-aspect-ratio: 78/100) and (min-width: 481px) and (max-height: 500px) {
   #tv-remote .kt-now, #tv-remote .kt-rail { bottom: 44px; }
   #tv-remote .kt-rail { grid-auto-flow: column; }
-  #tv-remote .kt-rail button { width: 60px; min-height: 58px; }
+  #tv-remote .kt-rail :is(button, a) { width: 60px; min-height: 58px; }
   #tv-remote .kt-now { max-width: calc(100% - 340px); }
   #tv-remote .kt-ch { font-size: 22px; }
   #tv-remote .kt-sheet { right: 28px; bottom: 12px; max-height: calc(100dvh - 24px); }
@@ -163,7 +165,7 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 @media (max-width: 480px) and (max-height: 660px) {
   #tv-remote .kt-now, #tv-remote .kt-rail { bottom: calc(12px + env(safe-area-inset-bottom)); }
   #tv-remote .kt-rail { gap: 2px; }
-  #tv-remote .kt-rail button { min-height: 54px; padding: 2px 0; }
+  #tv-remote .kt-rail :is(button, a) { min-height: 50px; padding: 2px 0; }
   #tv-remote .kt-rail svg { width: 26px; height: 26px; }
   #tv-remote .kt-keys button { height: 46px; }
 }
@@ -201,7 +203,7 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
   html.kt.kt-chat-on [class*="Content-module"][class*="__main"] > #chat-container { width: 100% !important; flex: 1; min-height: 0; height: auto; max-height: none; }
   html.kt.kt-chat-on :is(.global-header, #tv-remote .kt-top, #tv-remote .kt-now) { display: none; }
   html.kt.kt-chat-on #tv-remote .kt-rail { inset: 8px auto auto 8px; }
-  html.kt.kt-chat-on #tv-remote .kt-rail button:not(.kt-chat) { display: none; }
+  html.kt.kt-chat-on #tv-remote .kt-rail :is(button:not(.kt-chat), a) { display: none; }
 }
 @media (min-aspect-ratio: 78/100) and (min-width: 481px) {
   html.kt [class*="ChatModal"].ant-modal-wrap { inset: var(--kt-vt, 0px) 0 auto auto; width: 300px; height: var(--kt-vh, 100dvh); }

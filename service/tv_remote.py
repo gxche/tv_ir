@@ -1,11 +1,13 @@
 """機上盒紅外線遙控服務，韌體見 firmware/tv_ir/tv_ir.ino。"""
-import json, os, threading, time
+import json, os, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import serial
 
 PORT = os.environ.get("SERIAL_PORT", "/dev/ttyUSB0")
 DATA = os.environ.get("DATA_DIR", "/data")
+REC_LOCK = os.environ.get("REC_LOCK_URL", "")   # 選用：錄影服務，錄影中不接受按鍵
+REC_PAGE = os.environ.get("REC_PAGE_URL", "")   # 選用：觀看頁「錄影」鍵要開的網址
 # up / down 是頻道 +/-；nav_up / nav_down 是選單的上下鍵
 KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789"]
 SAME_OK = ({"up", "nav_up"}, {"down", "nav_down"})   # 有些遙控器這兩組是同一個訊號
@@ -44,6 +46,20 @@ last_power = -POWER_GUARD
 list_open = False   # 由 OK 鍵的次數推算；用實體遙控器開關列表時會不準
 busy = threading.Lock()
 port = None
+last_rec = None
+
+
+def recording():
+    """錄影服務回報的 {"end": 時間}，沒在錄影則為 None。問不到時沿用上次結果，過了結束時間就失效。"""
+    global last_rec
+    if REC_LOCK:
+        try:
+            with urllib.request.urlopen(REC_LOCK, timeout=1) as r:
+                last_rec = json.load(r)["recording"]
+        except (OSError, ValueError, KeyError):
+            if last_rec and last_rec["end"] < time.time():
+                last_rec = None
+    return last_rec
 
 
 def is_nec(raw):
@@ -185,7 +201,8 @@ def set_channels(rows):
 
 def state():
     return {"learned": [k for k in KEYS if k in codes], "keys": KEYS, "channels": channels,
-            "current": current, "learning": learning}
+            "current": current, "learning": learning,
+            "recording": recording(), "rec_page": REC_PAGE}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -207,6 +224,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "遙控器忙碌中，請稍候"})
         held = True
         try:
+            if action in ("key", "tune") and recording():
+                raise Oops(423, "錄影中，不能轉台或關機")
             if action == "key":
                 do_key(arg)
             elif action == "tune":

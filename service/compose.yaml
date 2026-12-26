@@ -8,6 +8,9 @@ services:
     restart: unless-stopped
     init: true
     user: "${PUID:-1000}:${PGID:-1000}"
+    environment:                        # 選用，沒有錄影服務就留空
+      REC_LOCK_URL: ${REC_LOCK_URL:-}
+      REC_PAGE_URL: ${REC_PAGE_URL:-}
     group_add: ["${DIALOUT_GID:-20}"]   # 主機的 dialout 群組，才能開序列埠
     volumes: ["./data:/data"]           # 學到的按鍵碼、頻道表、目前頻道
     devices: ["${SERIAL_DEVICE:?請在 .env 設定 Arduino 的序列埠}:/dev/ttyUSB0"]

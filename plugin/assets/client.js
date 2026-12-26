@@ -29,7 +29,9 @@
     "紅外線發射器沒有回應，請檢查 USB 線": "The infrared transmitter is not responding. Check its USB cable",
     "紅外線發射失敗": "The infrared signal could not be sent",
     "這個按鍵還沒學習，請到後台設定": "This key has not been learned yet. Set it up on the admin page",
-    "頻道號碼不正確": "Invalid channel number"
+    "頻道號碼不正確": "Invalid channel number",
+    "錄影": "Record", "錄影中": "Recording", "錄影中，到 {0}": "Recording until {0}",
+    "錄影中，不能轉台或關機": "Recording. You can't change channel or turn off"
   };
   function t(s, v) { return ((EN && ENGLISH[s]) || s).replace("{0}", v); }
 
@@ -60,6 +62,7 @@
       '<button type="button" data-open="pad" aria-expanded="false">' + icon("M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01") + '<span>' + t("按鍵") + '</span></button>' +
       '<button type="button" class="kt-chat" aria-pressed="false">' + icon("M4 5h16v11H11l-5 4v-4H4z") + '<span>' + t("聊天") + '</span><b class="kt-badge" hidden></b></button>' +
       '<button type="button" class="kt-power">' + icon("M12 3v9M6.3 7a8 8 0 1 0 11.4 0") + '<span>' + t("關機") + '</span></button>' +
+      '<a class="kt-rec" target="_blank" rel="noopener" hidden>' + icon("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z") + '<span>' + t("錄影") + '</span></a>' +
     '</nav>' +
     '<div class="kt-hint" aria-hidden="true"></div>' +
     '<div class="kt-shade" hidden></div>' +
@@ -71,7 +74,7 @@
     '</section>';
   var $ = function (s) { return root.querySelector(s); };
   var list = $(".kt-list"), msg = $(".kt-msg"), power = $(".kt-power"), boot = $(".kt-boot"),
-      panel = $(".kt-sheet"), shade = $(".kt-shade"), hint = $(".kt-hint"), chatBtn = $(".kt-chat");
+      panel = $(".kt-sheet"), shade = $(".kt-shade"), hint = $(".kt-hint"), chatBtn = $(".kt-chat"), rec = $(".kt-rec");
 
   [["nav_up", UP, "上鍵"], "1", "2", "3", ["ok", "OK", "OK，開啟電視上的頻道列表或確定"], "4", "5", "6",
    ["nav_down", DOWN, "下鍵"], "7", "8", "9", "清除", "0", "選台"].forEach(function (k) {
@@ -84,13 +87,14 @@
 
   /* ---------- 狀態 ---------- */
   function has(k) { return !!state && state.learned.indexOf(k) >= 0; }
-  function canTune() { return "0123456789".split("").every(has); }
+  function locked() { return !!state && !!state.recording; }   // 錄影中，服務端也會拒絕
+  function canTune() { return !locked() && "0123456789".split("").every(has); }
   function find(n) { return state && state.channels.filter(function (c) { return c.number === n; })[0]; }
   function neighbour(dir) {   // up＝台號往上加；不知道目前頻道時回傳 null
     var list = state ? state.channels : [], i = list.indexOf(find(state && state.current));
     return i < 0 || list.length < 2 ? null : list[(i + (dir === "up" ? 1 : -1) + list.length) % list.length];
   }
-  function canStep(dir) { return !!state && !busy && !!online && (has(dir) || (canTune() && !!neighbour(dir))); }
+  function canStep(dir) { return !!state && !busy && !!online && !locked() && (has(dir) || (canTune() && !!neighbour(dir))); }
 
   function text(el, s) { if (el.textContent !== s) el.textContent = s; }   // 沒變就不動，避免螢幕閱讀器重念
 
@@ -118,7 +122,11 @@
     html.classList.toggle("kt-offline", online === false);
     if (!state) return;
     var n = state.current, ch = find(n);
-    text($(".kt-viewers"), online && viewers ? t("{0} 人在看", viewers) : "");
+    var until = locked() && new Date(state.recording.end * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    text($(".kt-viewers"), [until && "● " + t("錄影中，到 {0}", until), online && viewers && t("{0} 人在看", viewers)].filter(Boolean).join("　"));
+    rec.hidden = !/^https?:/.test(state.rec_page || "");
+    if (!rec.hidden) rec.href = state.rec_page;
+    text(rec.lastChild, t(locked() ? "錄影中" : "錄影"));
     text($(".kt-num"), n ? String(n) : "");
     text($(".kt-name"), ch ? ch.name : n ? t("第 {0} 台", n) : t("目前頻道不明"));
     root.querySelectorAll("[data-step]").forEach(function (b) {
@@ -140,7 +148,7 @@
       b.setAttribute("aria-pressed", String(+b.dataset.tune === n));
       b.disabled = busy || !online || !canTune();
     });
-    root.querySelectorAll("[data-key]").forEach(function (b) { b.disabled = busy || !online || !has(b.dataset.key); });
+    root.querySelectorAll("[data-key]").forEach(function (b) { b.disabled = busy || !online || locked() || !has(b.dataset.key); });
     root.querySelectorAll("[data-pad]").forEach(function (b) { b.disabled = !online || !canTune(); });
     var hit = typed && find(+typed);
     text($(".kt-typed"), typed ? typed + (hit ? "  " + hit.name : "") : t("輸入台號"));
@@ -148,7 +156,7 @@
       b.disabled = !online; b.setAttribute("aria-expanded", String(sheet === b.dataset.open));
     });
     if (!online && sheet) open("");
-    power.disabled = busy || !has("power");
+    power.disabled = busy || locked() || !has("power");
     power.classList.toggle("confirm", confirming);
     text(power.lastChild, t(confirming ? "確定關機" : "關機"));
     var mark = chatBtn.lastChild;
@@ -156,7 +164,7 @@
     text(mark, unread > 99 ? "99+" : String(unread));
     if (unread) chatBtn.setAttribute("aria-label", t("聊天，{0} 則新訊息", unread)); else chatBtn.removeAttribute("aria-label");
     boot.hidden = !has("power");
-    boot.disabled = busy || Date.now() < bootUntil;
+    boot.disabled = busy || locked() || Date.now() < bootUntil;
     if (!msg.textContent) text($(".kt-off p"), offText());
   }
 
@@ -317,7 +325,7 @@
     drag.ready = Math.abs(dy) >= SWIPE && canStep(drag.dir);
     var c = neighbour(drag.dir), to = c ? c.number + " " + c.name : t(drag.dir === "up" ? "下一台" : "上一台");
     root.style.setProperty("--kt-drag", Math.max(-60, Math.min(60, dy * .4)) + "px");
-    text(hint, canStep(drag.dir) ? t(drag.ready ? "放開轉到 {0}" : "再滑一點，{0}", to) : t("現在不能轉台"));
+    text(hint, canStep(drag.dir) ? t(drag.ready ? "放開轉到 {0}" : "再滑一點，{0}", to) : t(locked() ? "錄影中，不能轉台或關機" : "現在不能轉台"));
     hint.className = "kt-hint show" + (drag.ready ? " ready" : "");
   }, { passive: true });
   document.addEventListener("touchend", function () {
