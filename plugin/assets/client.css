@@ -34,6 +34,12 @@ html.kt #chat-container [class*="__resizeHandle"] { display: none; }
 html.kt .ant-modal .ant-modal-container, html.kt .ant-modal .ant-modal-header { background: var(--kt-sheet); color: #fff; }
 html.kt .ant-modal .ant-modal-container { border-radius: 18px; overflow: hidden; }
 html.kt .ant-modal .ant-modal-close { color: #fff; width: 44px; height: 44px; }
+html.kt .ant-modal .ant-modal-body, html.kt .ant-modal .ant-modal-body :is(div, span, p, label, input):not(.ant-btn *, #chat-container *) { color: #fff; }
+html.kt .ant-modal .ant-modal-body :is(.ant-input, .ant-input-affix-wrapper, .ant-select) { background: #000; border-color: #8a8a8a; }
+html.kt .ant-modal .ant-modal-body input::placeholder { color: var(--kt-dim); }
+/* 不提供「驗證身分」：藏起選單項目，以及更改名稱視窗最後一段介紹它的文字 */
+html.kt .ant-dropdown .ant-dropdown-menu-item:has(> .anticon-lock) { display: none; }
+html.kt .ant-modal-body [class*="__content"] > div:has(.ant-select) > div:nth-child(4):last-child { display: none; }
 html.kt .ant-btn-primary:not(#user-menu) { background: #fff; border-color: #fff; color: #000; }
 html.kt .ant-modal #user-menu { padding: 0; }
 html.kt #chat-input > div { background: var(--kt-key); border-color: transparent; }

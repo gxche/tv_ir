@@ -364,7 +364,7 @@
 
   /* ---------- Owncast 選單與 custom-username 外掛有些字寫死英文，中文介面時換掉 ---------- */
   var CHINESE = {
-    "Change name": "更改名稱", "Authenticate": "驗證身分", "Hide Chat (c)": "隱藏聊天（C）", "Show Chat (c)": "顯示聊天（C）",
+    "Change name": "更改名稱", "Hide Chat (c)": "隱藏聊天（C）", "Show Chat (c)": "顯示聊天（C）",
     "Pop out chat": "在新視窗開啟聊天", "Put chat back": "把聊天放回來", "Change Chat Display Name": "更改聊天名稱",
     "Send a message to chat": "傳送訊息", "Chat is disabled": "聊天室已關閉", "New name must be different from current name": "新名稱要和目前的不同",
     "Choose Your Chat Username": "取一個聊天名稱", "Please pick a custom display name before joining the stream and chat.": "開始觀看和聊天前，請先取一個名稱。",
