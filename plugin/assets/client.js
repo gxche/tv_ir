@@ -45,6 +45,7 @@
   var state = null, online = null, viewers = 0, busy = false, failed = false, site = t("數位電視");
   var typed = "", typedTimer, confirming = false, confirmTimer, msgTimer, idleTimer;
   var waitUntil = 0, waitTimer, unread = 0, bootUntil = 0, sheet = "", chat = false, opener = null;
+  var askSso = true;   // 還沒問過 SSO 是否已登入
   var user, recorder = null;   // user：登入的帳號；"" 是訪客，undefined 是還不知道
 
   var icon = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
@@ -193,7 +194,7 @@
     busy = true; render();
     fetch(API + path, { method: "POST", headers: { "X-TV-Remote": "1" } })
       .then(function (r) {
-        if (r.status === 401) { user = ""; throw new Error("登入已過期，請重新登入"); }
+        if (r.status === 401) { user = ""; askSso = true; throw new Error("登入已過期，請重新登入"); }
         return r.json().catch(function () { throw new Error(); }).then(function (d) { if (!r.ok) throw new Error(d.error); state = d; done(); });
       })
       .catch(function (e) { say(t(e.message || "指令沒有送出，請再試一次"), true); wake(); })
@@ -241,7 +242,7 @@
     if (sheet === "rec" && recorder) recorder.hide();
     sheet = name;
     panel.hidden = shade.hidden = !name;
-    html.classList.toggle("kt-open", !!name);
+    html.classList.toggle("kt-open", !!name); html.classList.toggle("kt-open-me", name === "me");
     typed = ""; clearTimeout(typedTimer);
     render();
     if (!name) { if (was && opener && opener.focus) opener.focus({ preventScroll: true }); return wake(); }
@@ -251,7 +252,7 @@
     text($(".kt-sheet h2"), title);
     if (name === "rec") {
       recorder = recorder || window.__tvRec($(".kt-recbox"), { en: EN, api: link("rec"), library: link("library"), changed: refresh,
-        expired: function () { user = ""; render(); say(t("登入已過期，請重新登入"), true); } });
+        expired: function () { user = ""; askSso = true; render(); say(t("登入已過期，請重新登入"), true); } });
       recorder.show(online);
     }
     var on = name === "list" && list.querySelector('[aria-pressed="true"]');
@@ -400,6 +401,18 @@
   ["pointermove", "pointerdown", "keydown", "focusin"].forEach(function (n) { document.addEventListener(n, wake, { passive: true }); });
 
   /* ---------- 輪詢 ---------- */
+  // 訪客也能看，所以頁面不會轉去登入；改在背景走一次登入流程。SSO 已登入就直接完成（refresh 發現後會重新載入），
+  // 沒登入時會停在 SSO 登入頁，它禁止嵌入，所以什麼都不會發生。每次開頁、登入失效、切回分頁各試一次
+  function silentLogin() {
+    if (user || !askSso) return;
+    askSso = false;
+    var u = new URL(link("login"), location.href), f = document.createElement("iframe");
+    if (u.origin !== location.origin) return;
+    u.searchParams.set("rd", location.origin + "/api/status");
+    f.hidden = true; f.src = u.href;
+    f.onload = function () { f.remove(); refresh(); };
+    document.body.appendChild(f);
+  }
   function refresh() {
     if (document.hidden || busy) return;
     checkChat();
@@ -415,6 +428,8 @@
       if (link("login")) {
         if (syncChatName()) return;
         if (!first && !was !== !user) { if (!user) closeChat(); else return location.reload(); }   // 在別的分頁登入了：重新載入才會有聊天
+        if (was && !user) askSso = true;
+        silentLogin();
         if (first && user && wanted === "rec" && link("rec")) setTimeout(open, 0, "rec");
       }
       if (failed) { failed = false; say(""); }
@@ -459,5 +474,5 @@
   document.body.appendChild(root);
   render(); refresh(); wake();
   setInterval(refresh, 5000);
-  document.addEventListener("visibilitychange", refresh);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) askSso = true; refresh(); });
 })();

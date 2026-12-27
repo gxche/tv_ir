@@ -173,7 +173,13 @@ html.kt-kb #tv-remote .kt-sheet { bottom: var(--kt-kb); max-height: calc(var(--k
   #tv-remote .kt-rail svg { width: 26px; height: 26px; }
   #tv-remote .kt-keys button { height: 46px; }
 }
-@media (max-width: 900px) { #tv-remote .kt-me span { display: none; } }
+#tv-remote .kt-me span { display: none; }
+/* 平板直放：帳號選單和橫式、電腦一樣放在圖示下方，電視與控制不動 */
+@media (max-aspect-ratio: 78/100) and (min-width: 481px) {
+  #tv-remote .kt-sheet[data-show="me"] { inset: 60px 8px auto auto; width: 260px; border-radius: 18px; padding-bottom: 14px; }
+  html.kt.kt-open-me [class*="__mainColumn"] > *:first-child { transform: translateY(var(--kt-tv-shift)); }
+  html.kt.kt-open-me #tv-remote :is(.kt-now, .kt-rail) { visibility: visible; }
+}
 @media (max-width: 340px) { #tv-remote .kt-list { grid-template-columns: 1fr; } }
 
 /* 手機聊天：電視在上、聊天在下（橫放時在右側），取代 Owncast 置中的彈出視窗 */
