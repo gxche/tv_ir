@@ -281,7 +281,11 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kr-link:hover { background: var(--kt-key-hover); }
 #tv-remote .kr-panel ul { list-style: none; margin: 8px 0 0; padding: 0; }
 #tv-remote .kr-panel li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--kt-key); }
-#tv-remote .kr-panel li > div { overflow-wrap: anywhere; }
+#tv-remote .kr-panel li > div { flex: 1; overflow-wrap: anywhere; }
+#tv-remote .kr-panel li > button { flex: none; }
+#tv-remote .kr-panel li > button + button { margin-left: -8px; }
+#tv-remote .kr-panel .kr-edit { width: 48px; padding: 0; display: grid; place-items: center; }
+#tv-remote .kr-edit svg { width: 20px; height: 20px; }
 @media (max-height: 560px), (max-aspect-ratio: 78/100) and (max-height: 760px) { #tv-remote .kr-foot { position: static; } }   /* 矮螢幕留給表單，不固定按鈕 */
 
 @media (prefers-reduced-motion: reduce) {

@@ -16,6 +16,8 @@ window.__tvRec = function (box, ctx) {
     "只錄一次": "Once", "每天": "Every day", "週一到週五": "Weekdays", "每週{0}": "Every {0}", "今天": "Today", "明天": "Tomorrow",
     "找不到這個頻道": "No such channel", "已經過了": "Already past", "隔天，共 {0}": "Next day, {0} total", "共 {0}": "{0} total",
     "約 {0} GB。時間到會自動開機、轉台，正在看的人也會一起換台。": "About {0} GB. The box turns on and changes channel by itself, for everyone watching.",
+    "編輯": "Edit", "編輯預約": "Edit schedule", "編輯預約 {0}": "Edit {0}", "儲存變更": "Save changes", "放棄編輯": "Discard", "即將開始": "starting soon",
+    "只有預約的人可以編輯": "Only the person who scheduled it can edit it", "預約快開始了，不能再編輯": "It starts soon and can no longer be edited",
     "取消": "Cancel", "確定取消": "Confirm", "取消預約 {0}": "Cancel {0}", "確定取消預約 {0}": "Confirm cancelling {0}",
     "時間請輸入像 22:30 或 2230": "Enter a time like 22:30 or 2230", "單次最長 6 小時，結束時間要在開始之後": "Up to 6 hours, ending after the start",
     "請選擇頻道": "Choose a channel", "開始時間已經過了，請改時間或日期": "The start time has passed. Change the time or date",
@@ -64,7 +66,8 @@ window.__tvRec = function (box, ctx) {
     ${clock("pEnd", "錄影長度", 'min="5" max="360" step="5"', span(5), span(360), "結束")}
     <fieldset><legend>${t("重複")}</legend><div class="kr-chips" id="kr-repeat"></div></fieldset>
     ${name("pTitle")}
-    <div class="kr-foot"><p class="kr-dim" id="kr-pSum"></p><p class="kr-msg" id="kr-pMsg" role="alert"></p><button class="kr-main" id="kr-pGo">${t("預約錄影")}</button></div>
+    <div class="kr-foot"><p class="kr-dim" id="kr-pSum"></p><p class="kr-msg" id="kr-pMsg" role="alert"></p>
+      <div class="kr-actions"><button type="button" id="kr-pDrop" hidden>${t("放棄編輯")}</button><button class="kr-main" id="kr-pGo">${t("預約錄影")}</button></div></div>
   </form>
   <div id="kr-list" class="kr-panel" role="tabpanel" aria-labelledby="kr-tab-list" hidden>
     <p class="kr-msg" id="kr-lMsg" role="alert"></p>
@@ -141,13 +144,22 @@ window.__tvRec = function (box, ctx) {
 
   /* ---------- 預約 ---------- */
   const REPEAT = [["只錄一次", () => []], ["每天", () => [0, 1, 2, 3, 4, 5, 6]], ["週一到週五", () => [0, 1, 2, 3, 4]], ["每週{0}", d => [py(d)]]];
-  const P = { number: null, day: 0, at: 0, len: 60, repeat: 0 };
+  const P = { id: "", number: null, day: 0, at: 0, len: 60, repeat: 0 };
   let cancel = "", cancelTimer;
   function planDate(offset) { const d = new Date(now() * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + offset); return d; }
   function planStart() { const d = planDate(P.day); d.setMinutes(P.at); return d / 1000; }
   function resetPlan() {   // 預設下一個半點
     const d = new Date(now() * 1000), m = Math.ceil((d.getHours() * 60 + d.getMinutes() + 5) / 30) * 30;
-    Object.assign(P, { number: null, day: m >= 1440 ? 1 : 0, at: m % 1440, len: 60, repeat: 0 }); $("ch").value = $("pTitle").value = "";
+    Object.assign(P, { id: "", number: null, day: m >= 1440 ? 1 : 0, at: m % 1440, len: 60, repeat: 0 }); $("ch").value = $("pTitle").value = "";
+  }
+  function editPlan(x) {   // 把預約填回表單，送出時改掉原本那筆
+    const d = new Date(x.start * 1000), c = S.channels.find(c => c.number === x.number);
+    Object.assign(P, { id: x.id, number: c ? x.number : null, day: Math.round((new Date(d).setHours(0, 0, 0, 0) - planDate(0)) / 864e5), at: d.getHours() * 60 + d.getMinutes(),
+      len: x.minutes, repeat: !x.days.length ? 0 : x.days.length === 7 ? 1 : x.days.length === 5 ? 2 : 3 });
+    $("ch").value = c ? `CH${c.number} ${c.name}` : ""; $("pTitle").value = x.title;
+    delete $("pStartText").dataset.dirty; delete $("pEndText").dataset.dirty; put($("pMsg"), "");
+    pick("plan"); $("plan").scrollTop = 0; $("tab-plan").focus({ preventScroll: true });
+    const on = $("chs").querySelector('[aria-pressed="true"]'); if (on) $("chs").scrollTop = on.offsetTop - $("chs").offsetTop - 3;
   }
   function chip(text, on, click) { const b = el("button", text); b.type = "button"; b.setAttribute("aria-pressed", on); b.onclick = click; return b; }
   function keep(parent, nodes) {   // 重畫後把焦點放回同一顆
@@ -168,7 +180,7 @@ window.__tvRec = function (box, ctx) {
     const key = [planDate(0) / 1000, P.day, P.repeat].join();
     if ($("days").dataset.key !== key) {
       $("days").dataset.key = key;
-      keep($("days"), [0, 1, 2, 3, 4, 5, 6].map(i => chip(i < 2 ? t(["今天", "明天"][i]) : day(planDate(i) / 1000), P.day === i, () => { P.day = i; put($("pMsg"), ""); drawPlan(); })));
+      keep($("days"), [0, 1, 2, 3, 4, 5, 6, ...P.day > 6 ? [P.day] : []].map(i => chip(i < 2 ? t(["今天", "明天"][i]) : day(planDate(i) / 1000), P.day === i, () => { P.day = i; put($("pMsg"), ""); drawPlan(); })));
       keep($("repeat"), REPEAT.map(([s], i) => chip(t(s, WEEK[planDate(P.day).getDay()]), P.repeat === i, () => { P.repeat = i; drawPlan(); })));
     }
     const ch = S.channels.find(c => c.number === P.number), at = planStart();
@@ -178,16 +190,23 @@ window.__tvRec = function (box, ctx) {
     $("pEnd").value = P.len; $("pEnd").style.setProperty("--b", (P.len - 5) / 355 * 100 + "%"); $("pEnd").setAttribute("aria-valuetext", span(P.len));
     put($("pStartHint"), at < now() + 120 ? t("已經過了") : day(at)); put($("pEndHint"), t(P.at + P.len >= 1440 ? "隔天，共 {0}" : "共 {0}", span(P.len)));
     put($("pSum"), (ch ? `CH${ch.number} ${ch.name}${and}` : "") + t("約 {0} GB。時間到會自動開機、轉台，正在看的人也會一起換台。", (P.len * GB_PER_MIN).toFixed(1)));
-    $("pGo").disabled = busy;
+    $("pGo").disabled = $("pDrop").disabled = busy; $("pDrop").hidden = !P.id;
+    put($("pGo"), t(P.id ? "儲存變更" : "預約錄影")); put($("tab-plan"), t(P.id ? "編輯預約" : "預約"));
   }
 
   /* ---------- 清單 ---------- */
   function drawPlans() {
-    const key = JSON.stringify([S.schedules, cancel, busy, S.channels.length]); if ($("plans").dataset.key === key) return; $("plans").dataset.key = key;
+    const soon = x => x.start < now() + S.edit_lock;   // 快開始了，服務端也會拒絕
+    const key = JSON.stringify([S.schedules, S.schedules.map(soon), cancel, busy, S.channels.length]); if ($("plans").dataset.key === key) return; $("plans").dataset.key = key;
     $("plans").replaceChildren(...S.schedules.map(x => {
       const c = S.channels.find(c => c.number === x.number), ch = `CH${x.number}${c ? " " + c.name : ""}`, title = x.title || ch;
       const rep = !x.days.length ? "" : and + (x.days.length === 7 ? t("每天") : x.days.join() === "0,1,2,3,4" ? t("週一到週五") : t("每週{0}", x.days.map(n => WEEK[(n + 1) % 7]).join(EN ? ", " : "、")));
-      const li = item(title, `${day(x.start)} ${hm(x.start)}–${hm(x.start + x.minutes * 60)}${x.title ? and + ch : ""}${rep}${and}${t("由 {0} 預約", x.owner)}`);
+      const li = item(title, `${day(x.start)} ${hm(x.start)}–${hm(x.start + x.minutes * 60)}${x.title ? and + ch : ""}${rep}${and}${t("由 {0} 預約", x.owner)}${soon(x) ? and + t("即將開始") : ""}`);
+      if (x.owner === S.user && !soon(x)) {
+        const b = el("button", "", "kr-edit"); b.type = "button"; b.disabled = busy; b.title = t("編輯"); b.setAttribute("aria-label", t("編輯預約 {0}", title));
+        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19zM14.5 6l3.5 3.5"/></svg>';
+        b.onclick = () => editPlan(x); li.append(b);
+      }
       if (S.admin || x.owner === S.user) {
         const on = cancel === x.id, b = el("button", t(on ? "確定取消" : "取消"), on ? "kr-sure" : ""); b.type = "button"; b.disabled = busy;
         b.setAttribute("aria-label", t(on ? "確定取消預約 {0}" : "取消預約 {0}", title));
@@ -305,10 +324,11 @@ window.__tvRec = function (box, ctx) {
     if (!P.number) { put($("pMsg"), t("請選擇頻道")); return $("ch").focus(); }
     const days = REPEAT[P.repeat][1](planDate(P.day).getDay());
     if (!days.length && planStart() < now() + 120) return put($("pMsg"), t("開始時間已經過了，請改時間或日期"));
-    if (await post("schedule", { number: P.number, start: Math.round(planStart()), length: P.len, days, title: $("pTitle").value }, "pMsg")) {
+    if (await post(P.id ? "reschedule" : "schedule", { id: P.id, number: P.number, start: Math.round(planStart()), length: P.len, days, title: $("pTitle").value }, "pMsg")) {
       resetPlan(); pick("list"); $("tab-list").focus({ preventScroll: true });
     }
   };
+  $("pDrop").onclick = () => { resetPlan(); put($("pMsg"), ""); pick("list"); $("tab-list").focus({ preventScroll: true }); };
   document.addEventListener("visibilitychange", () => { if (timer) poll(); });
 
   if (ctx.library) $("watch").href = ctx.library; else $("watch").hidden = true;
