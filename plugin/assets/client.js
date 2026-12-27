@@ -329,7 +329,8 @@
   root.addEventListener("click", function (e) {
     if (e.target === shade) return open("");
     var b = e.target.closest("button");
-    if (!b || b.disabled || b.closest(".kt-recbox")) return;
+    // 錄影面板自己處理點擊；按鈕可能一點就被重畫、已不在頁面上，所以看事件路徑而不是 closest
+    if (!b || b.disabled || e.composedPath().indexOf($(".kt-recbox")) >= 0) return;
     if (b.dataset.tune) tune(b.dataset.tune);
     else if (b.dataset.step) step(b.dataset.step);
     else if (b.dataset.key) call("/key/" + b.dataset.key, function () { say(t("已送出，畫面約十幾秒後跟上")); });
