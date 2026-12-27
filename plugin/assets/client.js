@@ -52,6 +52,7 @@
 
   var root = document.createElement("div");
   root.id = "tv-remote";
+  // Owncast 的 <base target="_blank"> 讓連結預設開新分頁；登入、登出要留在原分頁，看錄影照舊開新分頁
   root.innerHTML =
     '<div class="kt-top"><h1 class="kt-site"></h1><span class="kt-viewers"></span>' +
       '<button type="button" class="kt-me" data-open="me" aria-expanded="false" hidden>' + icon("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20a7.5 7.5 0 0 1 15 0") + '<span></span></button></div>' +
@@ -59,12 +60,12 @@
       '<button type="button" class="kt-step" data-step="down">' + UP + '<span></span></button>' +
       '<div class="kt-ch" aria-live="polite"><b class="kt-num"></b><strong class="kt-name"></strong></div>' +
       '<button type="button" class="kt-step" data-step="up">' + DOWN + '<span></span></button>' +
-      '<div class="kt-guest"><p>' + t("登入後可以轉台、錄影和聊天") + '</p><a class="kt-login">' + t("登入") + '</a></div>' +
+      '<div class="kt-guest"><p>' + t("登入後可以轉台、錄影和聊天") + '</p><a target="_self" class="kt-login">' + t("登入") + '</a></div>' +
       '<p class="kt-msg" role="status"></p>' +
     '</section>' +
     '<section class="kt-off"><h2>' + t("休息中") + '</h2><p></p><button type="button" class="kt-boot">' + t("開機") + '</button>' +
       '<button type="button" class="kt-plan" data-open="rec" aria-expanded="false" hidden>' + t("錄影與預約") + '</button>' +
-      '<a class="kt-login kt-boot">' + t("登入") + '</a></section>' +
+      '<a target="_self" class="kt-login kt-boot">' + t("登入") + '</a></section>' +
     '<nav class="kt-rail" aria-label="' + t("遙控器") + '">' +
       '<button type="button" data-open="list" aria-expanded="false">' + icon("M4 6h16M4 12h16M4 18h16") + '<span>' + t("頻道") + '</span></button>' +
       '<button type="button" data-open="pad" aria-expanded="false">' + icon("M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01") + '<span>' + t("按鍵") + '</span></button>' +
@@ -80,7 +81,7 @@
       '<div class="kt-pad"><output class="kt-typed"></output>' +
         '<div class="kt-keys" role="group" aria-label="' + t("遙控器按鍵") + '"></div></div>' +
       '<div class="kt-recbox"></div>' +
-      '<div class="kt-acct"><a class="kt-library">' + t("看錄影") + '</a><a class="kt-logout">' + t("登出") + '</a></div>' +
+      '<div class="kt-acct"><a class="kt-library">' + t("看錄影") + '</a><a target="_self" class="kt-logout">' + t("登出") + '</a></div>' +
     '</section>';
   var $ = function (s) { return root.querySelector(s); };
   var list = $(".kt-list"), msg = $(".kt-msg"), power = $(".kt-power"), boot = $("button.kt-boot"), me = $(".kt-me"),
