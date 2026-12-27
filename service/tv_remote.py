@@ -46,17 +46,19 @@ last_power = -POWER_GUARD
 list_open = False   # 由 OK 鍵的次數推算；用實體遙控器開關列表時會不準
 busy = threading.Lock()
 port = None
-last_rec = None
+last_rec = upcoming = None
 
 
 def recording():
     """錄影服務回報的 {"end": 時間}，沒在錄影則為 None。問不到時沿用上次結果，過了結束時間就失效。"""
-    global last_rec
+    global last_rec, upcoming
     if REC_LOCK:
         try:
             with urllib.request.urlopen(REC_LOCK, timeout=1) as r:
-                last_rec = json.load(r)["recording"]
+                d = json.load(r)
+            last_rec, upcoming = d["recording"], d.get("upcoming")   # upcoming：即將自動轉台的預約
         except (OSError, ValueError, KeyError):
+            upcoming = None
             if last_rec and last_rec["end"] < time.time():
                 last_rec = None
     return last_rec
@@ -202,7 +204,7 @@ def set_channels(rows):
 def state():
     return {"learned": [k for k in KEYS if k in codes], "keys": KEYS, "channels": channels,
             "current": current, "learning": learning,
-            "recording": recording(), "rec_page": REC_PAGE}
+            "recording": recording(), "upcoming": upcoming, "rec_page": REC_PAGE}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -224,7 +226,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "遙控器忙碌中，請稍候"})
         held = True
         try:
-            if action in ("key", "tune") and recording():
+            # 預約錄影自己要開機、轉台；Owncast 外掛不會轉送這個標頭，觀眾帶不進來
+            if action in ("key", "tune") and not self.headers.get("X-Recorder") and recording():
                 raise Oops(423, "錄影中，不能轉台或關機")
             if action == "key":
                 do_key(arg)

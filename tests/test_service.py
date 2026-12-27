@@ -59,9 +59,11 @@ class Service(unittest.TestCase):
             self.assertEqual(e.exception.code, 423)
             e.exception.close()
         self.assertEqual(sent, [])
+        req = urllib.request.Request(f"http://127.0.0.1:{server.server_port}/tune/5", b"", {"X-Recorder": "1"})
+        urllib.request.urlopen(req).close()   # 預約錄影自己轉台
         t.last_rec = None
         post("/tune/5").close()
-        self.assertEqual(len(sent), 3)
+        self.assertEqual(len(sent), 6)
 
     def test_unreachable_recorder_keeps_last_answer_until_it_ends(self):
         self.addCleanup(setattr, t, "REC_LOCK", "")

@@ -30,7 +30,7 @@
     "紅外線發射失敗": "The infrared signal could not be sent",
     "這個按鍵還沒學習，請到後台設定": "This key has not been learned yet. Set it up on the admin page",
     "頻道號碼不正確": "Invalid channel number",
-    "錄影": "Record", "錄影中": "Recording", "錄影中，到 {0}": "Recording until {0}",
+    "錄影": "Record", "錄影中": "Recording", "錄影中，到 {0}": "Recording until {0}", "{0} 將自動轉台錄影": "Channel changes at {0} for a recording",
     "錄影中，不能轉台或關機": "Recording. You can't change channel or turn off"
   };
   function t(s, v) { return ((EN && ENGLISH[s]) || s).replace("{0}", v); }
@@ -122,8 +122,9 @@
     html.classList.toggle("kt-offline", online === false);
     if (!state) return;
     var n = state.current, ch = find(n);
-    var until = locked() && new Date(state.recording.end * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    text($(".kt-viewers"), [until && "● " + t("錄影中，到 {0}", until), online && viewers && t("{0} 人在看", viewers)].filter(Boolean).join("　"));
+    var clock = function (at) { return new Date(at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); };
+    var until = locked() && clock(state.recording.end), next = state.upcoming && state.upcoming.number !== n && t("{0} 將自動轉台錄影", clock(state.upcoming.start));
+    text($(".kt-viewers"), [until && "● " + t("錄影中，到 {0}", until), next, online && viewers && t("{0} 人在看", viewers)].filter(Boolean).join("　"));
     rec.hidden = !/^https?:/.test(state.rec_page || "");
     if (!rec.hidden) rec.href = state.rec_page;
     text(rec.lastChild, t(locked() ? "錄影中" : "錄影"));
