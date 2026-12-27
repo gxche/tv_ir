@@ -7,7 +7,9 @@ import serial
 PORT = os.environ.get("SERIAL_PORT", "/dev/ttyUSB0")
 DATA = os.environ.get("DATA_DIR", "/data")
 REC_LOCK = os.environ.get("REC_LOCK_URL", "")   # 選用：錄影服務，錄影中不接受按鍵
-REC_PAGE = os.environ.get("REC_PAGE_URL", "")   # 選用：觀看頁「錄影」鍵要開的網址
+# 選用：給觀看頁用的網址。有 login 就表示要登入才能操作，由前面的反向代理把關（見 README）
+LINKS = {k: os.environ.get(v, "") for k, v in (("login", "LOGIN_URL"), ("logout", "LOGOUT_URL"),
+                                               ("rec", "REC_API_URL"), ("library", "LIBRARY_URL"))}
 # up / down 是頻道 +/-；nav_up / nav_down 是選單的上下鍵
 KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789"]
 SAME_OK = ({"up", "nav_up"}, {"down", "nav_down"})   # 有些遙控器這兩組是同一個訊號
@@ -204,7 +206,7 @@ def set_channels(rows):
 def state():
     return {"learned": [k for k in KEYS if k in codes], "keys": KEYS, "channels": channels,
             "current": current, "learning": learning,
-            "recording": recording(), "upcoming": upcoming, "rec_page": REC_PAGE}
+            "recording": recording(), "upcoming": upcoming, "links": LINKS}
 
 
 class Handler(BaseHTTPRequestHandler):

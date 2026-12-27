@@ -17,12 +17,9 @@ html.kt {
 }
 html.kt body { background: #000; overflow: hidden; overscroll-behavior: none; }
 
-/* Owncast 原生版面：只留播放器、使用者選單與聊天 */
+/* Owncast 原生版面：只留播放器與聊天。帳號由登入系統決定，所以連使用者選單一起藏 */
 html.kt [class*="Main-module"][class*="__layout"] { padding-top: 0; height: 100dvh; background: #000; }
-html.kt .global-header { background: none; box-shadow: none; pointer-events: none; height: 56px; padding: 0 var(--kt-gap); padding-right: calc(var(--kt-gap) + var(--kt-chat-w)); transition: opacity .25s; }
-html.kt .global-header > * { pointer-events: auto; }
-html.kt .global-header [class*="Header-module"][class*="__logo"] { visibility: hidden; pointer-events: none; }
-html.kt #user-menu { background: none; border: 0; box-shadow: none; color: #fff; height: 44px; min-width: 44px; padding: 0 8px; font: 500 15px/1 var(--kt-font); text-shadow: 0 1px 4px #000; }
+html.kt :is(.global-header, #chat-modal-user-menu) { display: none; }
 html.kt [class*="Content-module"][class*="__mainColumn"] { overflow: hidden; height: 100dvh; }
 html.kt [class*="__mainColumn"] > *:not(:first-child), html.kt #footer { display: none; }
 html.kt.kt-offline [class*="__mainColumn"] > * { display: none; }
@@ -34,20 +31,8 @@ html.kt #chat-container [class*="__resizeHandle"] { display: none; }
 html.kt .ant-modal .ant-modal-container, html.kt .ant-modal .ant-modal-header { background: var(--kt-sheet); color: #fff; }
 html.kt .ant-modal .ant-modal-container { border-radius: 18px; overflow: hidden; }
 html.kt .ant-modal .ant-modal-close { color: #fff; width: 44px; height: 44px; }
-html.kt .ant-modal .ant-modal-body, html.kt .ant-modal .ant-modal-body :is(div, span, p, label, input):not(.ant-btn *, #chat-container *) { color: #fff; }
-html.kt .ant-modal .ant-modal-body :is(.ant-input, .ant-input-affix-wrapper, .ant-select) { background: #000; border-color: #8a8a8a; }
-html.kt .ant-modal .ant-modal-body input::placeholder { color: var(--kt-dim); }
-/* 不提供「驗證身分」：藏起選單項目，以及更改名稱視窗最後一段介紹它的文字 */
-html.kt .ant-dropdown .ant-dropdown-menu-item:has(> .anticon-lock) { display: none; }
-html.kt .ant-modal-body [class*="__content"] > div:has(.ant-select) > div:nth-child(4):last-child { display: none; }
-html.kt .ant-btn-primary:not(#user-menu) { background: #fff; border-color: #fff; color: #000; }
-html.kt .ant-modal #user-menu { padding: 0; }
 html.kt #chat-input > div { background: var(--kt-key); border-color: transparent; }
 html.kt #chat-input button { color: #fff; }
-
-html.kt .ant-dropdown .ant-dropdown-menu { background: var(--kt-key); }
-html.kt .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item { color: #fff; min-height: 44px; }
-html.kt .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item:hover { background: var(--kt-key-hover); }
 
 /* 電視 */
 html.kt .vjs-owncast .vjs-control-bar { background: #000000d9 !important; }
@@ -62,13 +47,22 @@ html.kt .vjs-owncast .vjs-big-play-button .vjs-icon-placeholder::before { conten
 #tv-remote *, #tv-remote *::before { box-sizing: border-box; min-width: 0; }
 #tv-remote [hidden] { display: none !important; }
 #tv-remote h1, #tv-remote h2, #tv-remote p { margin: 0; color: inherit; font-family: inherit; }
-#tv-remote :is(button, .kt-rec) { pointer-events: auto; text-decoration: none; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#tv-remote :is(button, a) { pointer-events: auto; text-decoration: none; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #tv-remote button:disabled { opacity: .4; cursor: default; }
-#tv-remote :is(button, .kt-rec):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#tv-remote :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #tv-remote svg { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#tv-remote .kt-top { position: absolute; inset: 0 0 auto; height: 56px; padding: 0 76px 0 var(--kt-gap); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#tv-remote .kt-site { font-size: 20px; font-weight: 700; line-height: 1.2; }
-#tv-remote .kt-viewers { font-size: 14px; white-space: nowrap; }
+#tv-remote .kt-top { position: absolute; inset: 0 0 auto; height: 56px; padding: 0 8px 0 var(--kt-gap); display: flex; align-items: center; gap: 12px; }
+#tv-remote .kt-site { flex: none; font-size: 20px; font-weight: 700; line-height: 1.2; }
+#tv-remote .kt-viewers { margin-left: auto; padding-right: 8px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tv-remote .kt-me { flex: none; display: flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 9px; border-radius: 22px; font-size: 15px; font-weight: 500; }
+#tv-remote .kt-me:hover, #tv-remote .kt-me[aria-expanded="true"] { background: var(--kt-key); }
+#tv-remote .kt-login { display: grid; place-items: center; min-height: 48px; padding: 0 28px; border-radius: 99px; background: #fff; color: #000; font-weight: 700; }
+#tv-remote :is(.kt-login, .kt-boot):hover:not(:disabled) { background: #ddd; }
+
+/* 訪客只能看：沒有遙控器，只有登入。還不知道是誰之前兩邊都不顯示 */
+html:not(.kt-in) #tv-remote :is(.kt-rail, .kt-step, button.kt-boot, .kt-plan), html:not(.kt-out) #tv-remote :is(.kt-guest, .kt-login) { display: none; }
+#tv-remote .kt-guest { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 12px 0 8px; }
+#tv-remote .kt-guest p { color: var(--kt-dim); }
 
 #tv-remote .kt-now { position: absolute; left: var(--kt-gap); right: 96px; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateY(var(--kt-drag, 0px)); transition: transform .2s ease-out, opacity .25s; }
 #tv-remote .kt-ch { display: flex; align-items: baseline; gap: 10px; font-size: 30px; line-height: 1.2; }
@@ -82,14 +76,14 @@ html.kt .vjs-owncast .vjs-big-play-button .vjs-icon-placeholder::before { conten
 #tv-remote .kt-msg.bad { color: #ffaba3; }
 
 #tv-remote .kt-rail { position: absolute; right: 10px; bottom: calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 8px; transition: opacity .25s; }
-#tv-remote .kt-rail :is(button, a) { width: 72px; min-height: 64px; padding: 6px 0; display: grid; justify-items: center; align-content: center; gap: 5px; border-radius: 12px; font-size: 14px; font-weight: 500; line-height: 1.2; }
+#tv-remote .kt-rail button { width: 72px; min-height: 64px; padding: 6px 0; display: grid; justify-items: center; align-content: center; gap: 5px; border-radius: 12px; font-size: 14px; font-weight: 500; line-height: 1.2; }
 #tv-remote .kt-rail svg { width: 30px; height: 30px; }
 #tv-remote .kt-rail [data-open="pad"] svg { stroke-width: 3.4; }
-#tv-remote .kt-rail :is(button:hover:not(:disabled), a:hover) { background: var(--kt-key); }
+#tv-remote .kt-rail button:hover:not(:disabled) { background: var(--kt-key); }
 #tv-remote .kt-rail button[aria-pressed="true"] { background: #fff; color: #000; }
 #tv-remote .kt-chat { position: relative; }
 #tv-remote .kt-badge { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--kt-red); color: #fff; font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
-html.kt-en #tv-remote .kt-rail :is(button, a) { font-size: 13px; }
+html.kt-en #tv-remote .kt-rail button { font-size: 13px; }
 #tv-remote .kt-power.confirm, #tv-remote .kt-power.confirm:hover { background: var(--kt-red) !important; }
 
 #tv-remote .kt-hint { position: absolute; left: 50%; top: calc(var(--kt-tv-top) + var(--kt-tv-shift) + var(--kt-tv-h) + 14px); transform: translateX(-50%); padding: 10px 18px; border-radius: 99px; background: var(--kt-key); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .15s; }
@@ -102,6 +96,8 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 #tv-remote .kt-off h2 { font-size: 34px; font-weight: 700; line-height: 1.2; }
 #tv-remote .kt-off p { color: var(--kt-dim); }
 #tv-remote .kt-boot { margin-top: 18px; width: min(320px, 78vw); height: 60px; border-radius: 99px; background: #fff; color: #000; font-size: 20px; font-weight: 700; }
+#tv-remote .kt-plan { min-height: 48px; padding: 0 24px; border-radius: 99px; font-weight: 500; }
+#tv-remote .kt-plan:hover { background: var(--kt-key); }
 
 /* 抽屜 */
 #tv-remote .kt-shade { position: absolute; inset: 0; pointer-events: auto; }
@@ -116,7 +112,13 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 #tv-remote .kt-list b { width: 22px; flex: none; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 #tv-remote .kt-list button:hover:not(:disabled), #tv-remote .kt-keys button:hover:not(:disabled) { background: var(--kt-key-hover); }
 #tv-remote .kt-list button[aria-pressed="true"] { background: #fff !important; color: #000; font-weight: 700; }
-#tv-remote .kt-sheet[data-show="list"] .kt-pad, #tv-remote .kt-sheet[data-show="pad"] .kt-list { display: none; }
+#tv-remote .kt-sheet:not([data-show="list"]) .kt-list, #tv-remote .kt-sheet:not([data-show="pad"]) .kt-pad,
+#tv-remote .kt-sheet:not([data-show="rec"]) .kt-recbox, #tv-remote .kt-sheet:not([data-show="me"]) .kt-acct { display: none; }
+html.kt-offline #tv-remote .kt-sheet { max-height: calc(100dvh - 64px); }
+html.kt-kb #tv-remote .kt-sheet { bottom: var(--kt-kb); max-height: calc(var(--kt-vh) - 8px); padding-bottom: 6px; }
+#tv-remote .kt-acct { display: grid; gap: 7px; }
+#tv-remote .kt-acct a { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 10px; background: var(--kt-key); font-weight: 500; }
+#tv-remote .kt-acct a:hover { background: var(--kt-key-hover); }
 #tv-remote .kt-typed { display: block; padding: 0 4px 10px; font-size: 20px; font-weight: 700; white-space: pre; font-variant-numeric: tabular-nums; }
 #tv-remote .kt-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #tv-remote .kt-keys button { height: 54px; display: grid; place-items: center; border-radius: 99px; background: var(--kt-key); font-size: 20px; font-weight: 700; }
@@ -125,7 +127,7 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 /* 直式：電視上下留黑，控制放在黑底上 */
 @media (max-aspect-ratio: 78/100), (max-width: 480px) {
   #tv-remote .kt-rail { gap: 4px; }   /* 五個鍵要放在電視畫面下方 */
-  #tv-remote .kt-rail :is(button, a) { min-height: 58px; }
+  #tv-remote .kt-rail button { min-height: 58px; }
   html.kt [class*="__mainColumn"] > *:first-child { height: var(--kt-tv-h); margin-top: var(--kt-tv-top); transform: translateY(var(--kt-tv-shift)); transition: transform .22s ease-out; }
   html.kt.kt-open [class*="__mainColumn"] > *:first-child { transform: none; }
   html.kt.kt-open #tv-remote :is(.kt-now, .kt-rail) { visibility: hidden; }
@@ -135,18 +137,19 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 @media (min-aspect-ratio: 78/100) and (min-width: 481px) {
   html.kt { --kt-gap: 28px; }
   html.kt.kt-chat-on { --kt-chat-w: 340px; }
-  #tv-remote .kt-top { padding-right: 260px; }
-  html.kt .global-header { height: 96px; padding-bottom: 40px; background: linear-gradient(#000000d9, transparent); }
-  #tv-remote .kt-top { transition: opacity .25s; }
+  #tv-remote .kt-top { height: 96px; padding: 0 20px 40px var(--kt-gap); background: linear-gradient(#000000d9, transparent); transition: opacity .25s; }
   #tv-remote .kt-now { right: auto; max-width: min(440px, 55vw); bottom: 64px; padding: 8px 24px 12px 18px; border-radius: 14px; background: #000000eb; }
   #tv-remote .kt-msg:empty { display: none; }
   #tv-remote .kt-rail { right: 28px; bottom: 64px; }
-  #tv-remote .kt-rail :is(button:not([aria-pressed="true"]), a) { background: #000000eb; }
+  #tv-remote .kt-rail button:not([aria-pressed="true"]) { background: #000000eb; }
   #tv-remote .kt-hint { top: 24px; }
   #tv-remote .kt-sheet { left: auto; right: 116px; bottom: 64px; width: min(620px, calc(100% - 144px)); max-height: calc(100dvh - 140px); border-radius: 18px; padding-bottom: 14px; }
   #tv-remote .kt-sheet[data-show="pad"] { width: 340px; }
+  #tv-remote .kt-sheet[data-show="rec"] { width: min(460px, calc(100% - 144px)); }
+  html.kt-offline #tv-remote .kt-sheet { right: 50%; bottom: auto; top: 72px; transform: translateX(50%); max-height: calc(100dvh - 96px); animation: none; }
+  #tv-remote .kt-sheet[data-show="me"], html.kt-offline #tv-remote .kt-sheet[data-show="me"] { top: 60px; right: 20px; bottom: auto; transform: none; width: 260px; }
   #tv-remote .kt-list { grid-template-columns: repeat(3, 1fr); }
-  html.kt.kt-idle :is(.global-header, #tv-remote .kt-top, #tv-remote .kt-now, #tv-remote .kt-rail) { opacity: 0; }
+  html.kt.kt-idle #tv-remote :is(.kt-top, .kt-now, .kt-rail) { opacity: 0; }
   html.kt.kt-idle #tv-remote :is(button, a) { pointer-events: none; }
   html.kt.kt-idle #player { cursor: none; }
 }
@@ -154,10 +157,11 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 @media (min-aspect-ratio: 78/100) and (min-width: 481px) and (max-height: 500px) {
   #tv-remote .kt-now, #tv-remote .kt-rail { bottom: 44px; }
   #tv-remote .kt-rail { grid-auto-flow: column; }
-  #tv-remote .kt-rail :is(button, a) { width: 60px; min-height: 58px; }
+  #tv-remote .kt-rail button { width: 60px; min-height: 58px; }
   #tv-remote .kt-now { max-width: calc(100% - 340px); }
   #tv-remote .kt-ch { font-size: 22px; }
   #tv-remote .kt-sheet { right: 28px; bottom: 12px; max-height: calc(100dvh - 24px); }
+  html.kt-offline #tv-remote .kt-sheet { top: 12px; max-height: calc(100dvh - 24px); }
   #tv-remote .kt-sheet[data-show="pad"] { width: 400px; }
   #tv-remote .kt-keys button { height: 44px; }
 }
@@ -165,11 +169,11 @@ html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
 @media (max-width: 480px) and (max-height: 660px) {
   #tv-remote .kt-now, #tv-remote .kt-rail { bottom: calc(12px + env(safe-area-inset-bottom)); }
   #tv-remote .kt-rail { gap: 2px; }
-  #tv-remote .kt-rail :is(button, a) { min-height: 50px; padding: 2px 0; }
+  #tv-remote .kt-rail button { min-height: 50px; padding: 2px 0; }
   #tv-remote .kt-rail svg { width: 26px; height: 26px; }
   #tv-remote .kt-keys button { height: 46px; }
 }
-@media (max-width: 900px) { html.kt .global-header #user-menu [class*="__username"] { display: none; } #tv-remote .kt-top { padding-right: 104px; } }
+@media (max-width: 900px) { #tv-remote .kt-me span { display: none; } }
 @media (max-width: 340px) { #tv-remote .kt-list { grid-template-columns: 1fr; } }
 
 /* 手機聊天：電視在上、聊天在下（橫放時在右側），取代 Owncast 置中的彈出視窗 */
@@ -183,13 +187,12 @@ html.kt [class*="ChatModal"] .ant-modal .ant-modal-header { flex: none; display:
 html.kt [class*="ChatModal"] .ant-modal-header::before { content: "聊天室"; flex: 1; font: 700 17px/1 var(--kt-font); }
 html.kt.kt-en [class*="ChatModal"] .ant-modal-header::before { content: "Chat"; }
 html.kt [class*="ChatModal"] .ant-modal-title { flex: none; max-width: 65%; }
-html.kt [class*="ChatModal"] #chat-modal-user-menu { background: none; border: 0; box-shadow: none; color: var(--kt-dim); height: 44px; padding: 0 8px; }
 html.kt [class*="ChatModal"] .ant-modal .ant-modal-close { top: 2px; right: 6px; }
 html.kt [class*="ChatModal"] .ant-modal-body { flex: 1; min-height: 0; height: auto !important; }
 html.kt [class*="ChatModal"] #chat-container { height: 100%; background: var(--kt-sheet); }
 html.kt [class*="ChatModal"] #chat-input { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 html.kt [class*="ChatModal"] #chat-input-content-editable, html.kt [class*="ChatModal"] #chat-input-content-editable * { font-size: 16px; }
-html.kt.kt-mchat :is(.global-header, #tv-remote .kt-top, #tv-remote .kt-rail, #tv-remote .kt-now > :not(.kt-msg)) { display: none; }
+html.kt.kt-mchat #tv-remote :is(.kt-top, .kt-rail, .kt-now > :not(.kt-msg)) { display: none; }
 html.kt.kt-mchat #tv-remote .kt-now { inset: calc(var(--kt-vt, 0px) + env(safe-area-inset-top) + 8px) 8px auto; max-width: none; padding: 0; background: none; transform: none; text-align: center; }
 html.kt.kt-mchat #tv-remote .kt-msg { display: inline-block; padding: 6px 14px; border-radius: 99px; background: #000000eb; }
 html.kt.kt-mchat #tv-remote .kt-msg:empty { display: none; }
@@ -201,9 +204,9 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
   html.kt.kt-chat-on [class*="__mainColumn"] { flex: none; height: var(--kt-tv-h); }
   html.kt.kt-chat-on [class*="__mainColumn"] > *:first-child { margin-top: 0; transform: none; }
   html.kt.kt-chat-on [class*="Content-module"][class*="__main"] > #chat-container { width: 100% !important; flex: 1; min-height: 0; height: auto; max-height: none; }
-  html.kt.kt-chat-on :is(.global-header, #tv-remote .kt-top, #tv-remote .kt-now) { display: none; }
+  html.kt.kt-chat-on #tv-remote :is(.kt-top, .kt-now) { display: none; }
   html.kt.kt-chat-on #tv-remote .kt-rail { inset: 8px auto auto 8px; }
-  html.kt.kt-chat-on #tv-remote .kt-rail :is(button:not(.kt-chat), a) { display: none; }
+  html.kt.kt-chat-on #tv-remote .kt-rail button:not(.kt-chat) { display: none; }
 }
 @media (min-aspect-ratio: 78/100) and (min-width: 481px) {
   html.kt [class*="ChatModal"].ant-modal-wrap { inset: var(--kt-vt, 0px) 0 auto auto; width: 300px; height: var(--kt-vh, 100dvh); }
@@ -211,16 +214,64 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
   html.kt.kt-mchat #tv-remote { right: 300px; }
 }
 
-/* custom-username 外掛的取名視窗：只換顏色 */
-html.kt #custom-username-modal-overlay { background: #000000d9; font-family: var(--kt-font); }
-html.kt #custom-username-modal-overlay .custom-username-dialog { background: var(--kt-sheet); border: 0; border-radius: 18px; }
-html.kt #custom-username-modal-overlay .custom-username-badge { display: none; }
-html.kt #custom-username-modal-overlay .custom-username-title { font-family: var(--kt-font); }
-html.kt #custom-username-modal-overlay .custom-username-current { background: var(--kt-key); border: 0; }
-html.kt #custom-username-modal-overlay .custom-username-input { background: #000; border-color: #8a8a8a; color: #fff; box-shadow: none; font-size: 16px; }
-html.kt #custom-username-modal-overlay .custom-username-input:focus { border-color: #fff; outline: 2px solid #fff; }
-html.kt #custom-username-modal-overlay .custom-username-submit { background: #fff; color: #000; border-radius: 99px; min-height: 48px; }
+/* 錄影面板（rec.js） */
+#tv-remote .kt-recbox { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 16px; line-height: 1.5; }
+#tv-remote .kr-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 4px 0; scrollbar-width: thin; scrollbar-color: #666 transparent; }
+#tv-remote .kr-dim { color: var(--kt-dim); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+#tv-remote .kr-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 28px; background: #000; }
+#tv-remote .kr-tabs button { min-height: 44px; border-radius: 24px; color: var(--kt-dim); }
+#tv-remote .kr-tabs button:hover { color: #fff; }
+#tv-remote .kr-tabs button[aria-selected="true"] { background: #fff; color: #000; font-weight: 700; }
+#tv-remote .kr-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+#tv-remote .kr-head b { font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; }
+#tv-remote .kr-head i { width: 12px; height: 12px; border-radius: 50%; background: #e53935; align-self: center; flex: none; }
+#tv-remote .kr-time { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 16px; margin-top: 20px; }
+#tv-remote .kr-panel :is(label, legend, h3) { margin: 0; padding: 0; color: #fff; font: 600 16px/1.5 var(--kt-font); }
+#tv-remote .kr-time label .kr-dim { display: block; }
+#tv-remote .kr-panel input:not([type="range"]) { background: var(--kt-key); border: 1px solid #8a8a8a; border-radius: 10px; color: #fff; caret-color: #fff; pointer-events: auto; }
+#tv-remote .kr-panel input:not([type="range"]):hover { background: #383838; }
+#tv-remote .kr-panel input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#tv-remote .kr-clock { width: 6.2ch; padding: 3px 0; text-align: center; font: 700 26px/1.2 var(--kt-font); font-variant-numeric: tabular-nums; }
+#tv-remote .kr-text { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 14px; font: 16px/1.5 var(--kt-font); }
+#tv-remote .kr-text::placeholder { color: var(--kt-dim); opacity: 1; }
+#tv-remote .kr-panel ::selection { background: #fff; color: #000; }
+#tv-remote .kr-field, #tv-remote .kr-panel fieldset { border: 0; margin: 20px 0 0; padding: 0; }
+#tv-remote .kr-panel > .kr-field:first-child { margin-top: 0; }
+#tv-remote .kr-ends { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+#tv-remote .kr-panel input[type="range"] { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; --a: 0%; --b: 100%; }
+#tv-remote .kr-panel input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5c5c5c var(--a), #fff var(--a) var(--b), #5c5c5c var(--b)); }
+#tv-remote .kr-panel input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5c5c5c var(--a), #fff var(--a) var(--b), #5c5c5c var(--b)); }
+#tv-remote .kr-panel input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 50%; background: #fff; border: 6px solid var(--kt-sheet); outline: 2px solid #fff; outline-offset: -2px; }
+#tv-remote .kr-panel input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 6px solid var(--kt-sheet); outline: 2px solid #fff; outline-offset: -2px; }
+#tv-remote .kr-panel input[type="range"]:focus-visible { outline: none; }
+#tv-remote .kr-panel input[type="range"]:focus-visible::-webkit-slider-thumb { outline-width: 4px; }
+#tv-remote .kr-panel input[type="range"]:focus-visible::-moz-range-thumb { outline-width: 4px; }
+#tv-remote .kr-panel input:disabled { opacity: .45; cursor: default; }
+#tv-remote .kr-panel button { min-height: 48px; padding: 0 20px; border-radius: 24px; background: var(--kt-key); white-space: nowrap; }
+#tv-remote .kr-panel button:hover:not(:disabled) { background: var(--kt-key-hover); }
+#tv-remote .kr-panel .kr-main { width: 100%; min-height: 52px; border-radius: 26px; background: #fff; color: #000; font-weight: 700; }
+#tv-remote .kr-panel .kr-main:hover:not(:disabled) { background: #ddd; }
+#tv-remote .kr-panel .kr-sure, #tv-remote .kr-panel .kr-sure:hover:not(:disabled) { background: var(--kt-red); }
+#tv-remote .kr-foot { position: sticky; bottom: 0; margin-top: 16px; padding: 12px 0 4px; background: var(--kt-sheet); display: grid; gap: 10px; }
+#tv-remote .kr-actions { display: flex; gap: 10px; }
+#tv-remote .kr-actions button { flex: 1; padding: 0 8px; }
+#tv-remote .kr-msg { color: #ffaba3; font-weight: 500; }
+#tv-remote .kr-msg:empty { display: none; }
+#tv-remote .kr-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+#tv-remote .kr-panel .kr-chips button { min-height: 44px; padding: 0 14px; border-radius: 10px; }
+#tv-remote .kr-panel .kr-chips button[aria-pressed="true"] { background: #fff; color: #000; font-weight: 700; }
+#tv-remote .kr-chs { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); max-height: 158px; overflow-y: auto; padding: 3px; margin: 5px -3px 0; scrollbar-width: thin; scrollbar-color: #666 transparent; }
+#tv-remote .kr-panel .kr-chs button { display: flex; align-items: center; gap: 8px; padding: 0 10px; text-align: left; }
+#tv-remote .kr-chs b { min-width: 1.4em; font-weight: 500; font-variant-numeric: tabular-nums; }
+#tv-remote .kr-chs span { overflow: hidden; text-overflow: ellipsis; }
+#tv-remote .kr-row { display: flex; align-items: center; justify-content: space-between; margin-top: 28px; }
+#tv-remote .kr-link { display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--kt-key); font-weight: 500; }
+#tv-remote .kr-link:hover { background: var(--kt-key-hover); }
+#tv-remote .kr-panel ul { list-style: none; margin: 8px 0 0; padding: 0; }
+#tv-remote .kr-panel li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--kt-key); }
+#tv-remote .kr-panel li > div { overflow-wrap: anywhere; }
+@media (max-height: 560px), (max-aspect-ratio: 78/100) and (max-height: 760px) { #tv-remote .kr-foot { position: static; } }   /* 矮螢幕留給表單，不固定按鈕 */
 
 @media (prefers-reduced-motion: reduce) {
-  #tv-remote *, html.kt .global-header, html.kt [class*="__mainColumn"] > * { transition: none !important; animation: none !important; }
+  #tv-remote *, html.kt [class*="__mainColumn"] > * { transition: none !important; animation: none !important; }
 }

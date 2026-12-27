@@ -20,7 +20,10 @@
     "輸入台號": "Enter a channel number", "指令沒有送出，請再試一次": "The command was not sent. Please try again",
     "所有人的直播都會中斷，再按一次關機": "This stops the stream for everyone. Press again to turn off",
     "已送出關機，直播稍後結束": "Turning off, the stream will end shortly",
-    "聊天室目前隱藏，可從右上角選單打開": "Chat is hidden. Open it from the menu at the top right",
+    "聊天室目前隱藏，按 C 鍵打開": "Chat is hidden. Press C to show it",
+    "登入": "Sign in", "登出": "Sign out", "帳號": "Account", "看錄影": "Watch recordings", "錄影與預約": "Recordings and schedule",
+    "登入後可以轉台、錄影和聊天": "Sign in to change channel, record and chat", "登入後可以開機": "Sign in to turn on the TV",
+    "登入後才能轉台": "Sign in to change channel", "登入已過期，請重新登入": "Your sign-in has expired. Please sign in again",
     "放開轉到 {0}": "Release for {0}", "再滑一點，{0}": "Keep swiping for {0}", "現在不能轉台": "Can't change channel right now",
     "遙控器暫時沒有回應": "The remote control is not responding",
     "遙控服務沒有回應": "The remote control service is not responding",
@@ -42,6 +45,7 @@
   var state = null, online = null, viewers = 0, busy = false, failed = false, site = t("數位電視");
   var typed = "", typedTimer, confirming = false, confirmTimer, msgTimer, idleTimer;
   var waitUntil = 0, waitTimer, unread = 0, bootUntil = 0, sheet = "", chat = false, opener = null;
+  var user, recorder = null;   // user：登入的帳號；"" 是訪客，undefined 是還不知道
 
   var icon = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
   var UP = icon("M5 15l7-7 7 7"), DOWN = icon("M5 9l7 7 7-7");
@@ -49,19 +53,23 @@
   var root = document.createElement("div");
   root.id = "tv-remote";
   root.innerHTML =
-    '<div class="kt-top"><h1 class="kt-site"></h1><span class="kt-viewers"></span></div>' +
+    '<div class="kt-top"><h1 class="kt-site"></h1><span class="kt-viewers"></span>' +
+      '<button type="button" class="kt-me" data-open="me" aria-expanded="false" hidden>' + icon("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20a7.5 7.5 0 0 1 15 0") + '<span></span></button></div>' +
     '<section class="kt-now" aria-label="' + t("目前頻道") + '">' +
       '<button type="button" class="kt-step" data-step="down">' + UP + '<span></span></button>' +
       '<div class="kt-ch" aria-live="polite"><b class="kt-num"></b><strong class="kt-name"></strong></div>' +
       '<button type="button" class="kt-step" data-step="up">' + DOWN + '<span></span></button>' +
+      '<div class="kt-guest"><p>' + t("登入後可以轉台、錄影和聊天") + '</p><a class="kt-login">' + t("登入") + '</a></div>' +
       '<p class="kt-msg" role="status"></p>' +
     '</section>' +
-    '<section class="kt-off"><h2>' + t("休息中") + '</h2><p></p><button type="button" class="kt-boot">' + t("開機") + '</button></section>' +
+    '<section class="kt-off"><h2>' + t("休息中") + '</h2><p></p><button type="button" class="kt-boot">' + t("開機") + '</button>' +
+      '<button type="button" class="kt-plan" data-open="rec" aria-expanded="false" hidden>' + t("錄影與預約") + '</button>' +
+      '<a class="kt-login kt-boot">' + t("登入") + '</a></section>' +
     '<nav class="kt-rail" aria-label="' + t("遙控器") + '">' +
       '<button type="button" data-open="list" aria-expanded="false">' + icon("M4 6h16M4 12h16M4 18h16") + '<span>' + t("頻道") + '</span></button>' +
       '<button type="button" data-open="pad" aria-expanded="false">' + icon("M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01") + '<span>' + t("按鍵") + '</span></button>' +
       '<button type="button" class="kt-chat" aria-pressed="false">' + icon("M4 5h16v11H11l-5 4v-4H4z") + '<span>' + t("聊天") + '</span><b class="kt-badge" hidden></b></button>' +
-      '<a class="kt-rec" target="_blank" rel="noopener" hidden>' + icon("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z") + '<span>' + t("錄影") + '</span></a>' +
+      '<button type="button" class="kt-rec" data-open="rec" aria-expanded="false" hidden>' + icon("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z") + '<span>' + t("錄影") + '</span></button>' +
       '<button type="button" class="kt-power">' + icon("M12 3v9M6.3 7a8 8 0 1 0 11.4 0") + '<span>' + t("關機") + '</span></button>' +
     '</nav>' +
     '<div class="kt-hint" aria-hidden="true"></div>' +
@@ -71,9 +79,11 @@
       '<div class="kt-list" role="group" aria-label="' + t("全部頻道") + '"></div>' +
       '<div class="kt-pad"><output class="kt-typed"></output>' +
         '<div class="kt-keys" role="group" aria-label="' + t("遙控器按鍵") + '"></div></div>' +
+      '<div class="kt-recbox"></div>' +
+      '<div class="kt-acct"><a class="kt-library">' + t("看錄影") + '</a><a class="kt-logout">' + t("登出") + '</a></div>' +
     '</section>';
   var $ = function (s) { return root.querySelector(s); };
-  var list = $(".kt-list"), msg = $(".kt-msg"), power = $(".kt-power"), boot = $(".kt-boot"),
+  var list = $(".kt-list"), msg = $(".kt-msg"), power = $(".kt-power"), boot = $("button.kt-boot"), me = $(".kt-me"),
       panel = $(".kt-sheet"), shade = $(".kt-shade"), hint = $(".kt-hint"), chatBtn = $(".kt-chat"), rec = $(".kt-rec");
 
   [["nav_up", UP, "上鍵"], "1", "2", "3", ["ok", "OK", "OK，開啟電視上的頻道列表或確定"], "4", "5", "6",
@@ -86,15 +96,17 @@
   });
 
   /* ---------- 狀態 ---------- */
+  function link(k) { var u = (state && state.links || {})[k] || ""; return /^(https?:|\/)/.test(u) ? u : ""; }
+  function allowed() { return !!state && (!link("login") || !!user); }   // 真正的把關在反向代理，這裡只決定顯示什麼
   function has(k) { return !!state && state.learned.indexOf(k) >= 0; }
   function locked() { return !!state && !!state.recording; }   // 錄影中，服務端也會拒絕
-  function canTune() { return !locked() && "0123456789".split("").every(has); }
+  function canTune() { return allowed() && !locked() && "0123456789".split("").every(has); }
   function find(n) { return state && state.channels.filter(function (c) { return c.number === n; })[0]; }
   function neighbour(dir) {   // up＝台號往上加；不知道目前頻道時回傳 null
     var list = state ? state.channels : [], i = list.indexOf(find(state && state.current));
     return i < 0 || list.length < 2 ? null : list[(i + (dir === "up" ? 1 : -1) + list.length) % list.length];
   }
-  function canStep(dir) { return !!state && !busy && !!online && !locked() && (has(dir) || (canTune() && !!neighbour(dir))); }
+  function canStep(dir) { return allowed() && !busy && !!online && !locked() && (has(dir) || (canTune() && !!neighbour(dir))); }
 
   function text(el, s) { if (el.textContent !== s) el.textContent = s; }   // 沒變就不動，避免螢幕閱讀器重念
 
@@ -105,6 +117,7 @@
     if (s) msgTimer = setTimeout(function () { say(""); }, ms || 8000);
   }
   function offText() {
+    if (state && !allowed()) return t("登入後可以開機");
     return Date.now() < bootUntil ? t("開機中，約半分鐘後開播") : t(has("power") ? "目前沒有訊號，機上盒可能關著" : "目前沒有訊號");
   }
   function waiting() {   // 換台後到畫面跟上之前
@@ -121,12 +134,17 @@
     if (document.title !== site) document.title = site;
     html.classList.toggle("kt-offline", online === false);
     if (!state) return;
+    var ok = allowed(), acct = ok && !!user;
+    html.classList.toggle("kt-in", ok); html.classList.toggle("kt-out", !ok);
+    root.querySelectorAll(".kt-login").forEach(function (a) { a.href = link("login"); });
+    me.hidden = !acct; text(me.lastChild, user || ""); me.setAttribute("aria-label", t("帳號") + " " + (user || ""));
+    [["library", ".kt-library"], ["logout", ".kt-logout"]].forEach(function (x) { $(x[1]).hidden = !link(x[0]); $(x[1]).href = link(x[0]); });
+    if (sheet && (!ok || !online && (sheet === "list" || sheet === "pad"))) open("");
     var n = state.current, ch = find(n);
     var clock = function (at) { return new Date(at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); };
     var until = locked() && clock(state.recording.end), next = state.upcoming && state.upcoming.number !== n && t("{0} 將自動轉台錄影", clock(state.upcoming.start));
     text($(".kt-viewers"), [until && "● " + t("錄影中，到 {0}", until), next, online && viewers && t("{0} 人在看", viewers)].filter(Boolean).join("　"));
-    rec.hidden = !/^https?:/.test(state.rec_page || "");
-    if (!rec.hidden) rec.href = state.rec_page;
+    rec.hidden = $(".kt-plan").hidden = !link("rec");
     text(rec.lastChild, t(locked() ? "錄影中" : "錄影"));
     text($(".kt-num"), n ? String(n) : "");
     text($(".kt-name"), ch ? ch.name : n ? t("第 {0} 台", n) : t("目前頻道不明"));
@@ -154,9 +172,8 @@
     var hit = typed && find(+typed);
     text($(".kt-typed"), typed ? typed + (hit ? "  " + hit.name : "") : t("輸入台號"));
     root.querySelectorAll("[data-open]").forEach(function (b) {
-      b.disabled = !online; b.setAttribute("aria-expanded", String(sheet === b.dataset.open));
+      b.disabled = !online && /list|pad/.test(b.dataset.open); b.setAttribute("aria-expanded", String(sheet === b.dataset.open));
     });
-    if (!online && sheet) open("");
     power.disabled = busy || locked() || !has("power");
     power.classList.toggle("confirm", confirming);
     text(power.lastChild, t(confirming ? "確定關機" : "關機"));
@@ -164,7 +181,7 @@
     mark.hidden = !unread;
     text(mark, unread > 99 ? "99+" : String(unread));
     if (unread) chatBtn.setAttribute("aria-label", t("聊天，{0} 則新訊息", unread)); else chatBtn.removeAttribute("aria-label");
-    boot.hidden = !has("power");
+    boot.hidden = !ok || !has("power");
     boot.disabled = busy || locked() || Date.now() < bootUntil;
     if (!msg.textContent) text($(".kt-off p"), offText());
   }
@@ -174,7 +191,10 @@
     if (busy) return;
     busy = true; render();
     fetch(API + path, { method: "POST", headers: { "X-TV-Remote": "1" } })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); state = d; done(); }); })
+      .then(function (r) {
+        if (r.status === 401) { user = ""; throw new Error("登入已過期，請重新登入"); }
+        return r.json().catch(function () { throw new Error(); }).then(function (d) { if (!r.ok) throw new Error(d.error); state = d; done(); });
+      })
       .catch(function (e) { say(t(e.message || "指令沒有送出，請再試一次"), true); wake(); })
       .then(function () { busy = false; render(); });
   }
@@ -217,6 +237,7 @@
     if (name === sheet) return;
     if (!sheet) opener = document.activeElement;
     var was = panel.contains(document.activeElement);
+    if (sheet === "rec" && recorder) recorder.hide();
     sheet = name;
     panel.hidden = shade.hidden = !name;
     html.classList.toggle("kt-open", !!name);
@@ -224,8 +245,14 @@
     render();
     if (!name) { if (was && opener && opener.focus) opener.focus({ preventScroll: true }); return wake(); }
     panel.dataset.show = name;
-    panel.setAttribute("aria-label", t(name === "list" ? "頻道" : "按鍵"));
-    text($(".kt-sheet h2"), t(name === "list" ? "頻道" : "按鍵"));
+    var title = name === "me" ? user : t({ list: "頻道", pad: "按鍵", rec: "錄影" }[name]);
+    panel.setAttribute("aria-label", title);
+    text($(".kt-sheet h2"), title);
+    if (name === "rec") {
+      recorder = recorder || window.__tvRec($(".kt-recbox"), { en: EN, api: link("rec"), library: link("library"), changed: refresh,
+        expired: function () { user = ""; render(); say(t("登入已過期，請重新登入"), true); } });
+      recorder.show(online);
+    }
     var on = name === "list" && list.querySelector('[aria-pressed="true"]');
     if (on) list.scrollTop = on.offsetTop - list.offsetTop - list.clientHeight / 2;
     (on && !on.disabled ? on : panel).focus({ preventScroll: true });
@@ -233,7 +260,7 @@
   function toggleChat() {
     var small = document.getElementById("mobile-chat-button");   // 手機版沿用 Owncast 自己的聊天視窗
     if (small) { small.click(); return watchChat(); }
-    if (!document.getElementById("chat-container")) return say(t("聊天室目前隱藏，可從右上角選單打開"));
+    if (!document.getElementById("chat-container")) return say(t("聊天室目前隱藏，按 C 鍵打開"));
     chat = !chat;
     html.classList.toggle("kt-chat-on", chat);
     chatBtn.setAttribute("aria-pressed", String(chat));
@@ -255,9 +282,29 @@
   }
   // 未讀訊息：只算觀眾發的（CHAT），改名、加入等系統訊息不算；讀到哪裡記在這台裝置上
   var SEEN = "tv-remote:chat-seen";
+  // 聊天名稱用登入的帳號：註冊時由伺服器帶入，這裡只負責丟掉別人或登入前留下的聊天身分
+  var NAME = "tv-remote:chat-user", wanted = new URLSearchParams(location.search).get("open");
+  function setOpen(v) { var u = new URL(location.href); if (v) u.searchParams.set("open", v); else u.searchParams.delete("open"); history.replaceState(null, "", u); }
+  if (wanted) setOpen("");
+  function syncChatName() {
+    var last = localStorage.getItem(NAME) || "";
+    if (last === user) return false;
+    localStorage.setItem(NAME, user);
+    if (!localStorage.getItem("accessToken")) return false;
+    localStorage.removeItem("accessToken");
+    if (!user) return false;
+    if (wanted) setOpen(wanted);
+    location.reload();
+    return true;
+  }
+  function closeChat() {
+    if (chat) toggleChat();
+    var x = document.querySelector('[class*="ChatModal"] .ant-modal-close');
+    if (x) x.click();
+  }
   function checkChat(read) {   // read：剛打開或剛關閉聊天，現有的都算看過
     var token = localStorage.getItem("accessToken");
-    if (!token || chatBtn.hidden) return;
+    if (!token || chatBtn.hidden || !allowed()) return;
     fetch("/api/chat?accessToken=" + encodeURIComponent(token)).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (all) {
       var times = (all || []).filter(function (m) { return m.type === "CHAT"; }).map(function (m) { return Date.parse(m.timestamp); });
       var seen = localStorage.getItem(SEEN), old = unread;
@@ -274,13 +321,15 @@
   function fitViewport() {
     html.style.setProperty("--kt-vh", vv.height + "px");
     html.style.setProperty("--kt-vt", Math.max(0, vv.offsetTop) + "px");
+    var kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+    html.style.setProperty("--kt-kb", kb + "px"); html.classList.toggle("kt-kb", kb > 120 && vv.scale < 1.05);
   }
   if (vv) { fitViewport(); vv.addEventListener("resize", fitViewport); vv.addEventListener("scroll", fitViewport); }
 
   root.addEventListener("click", function (e) {
     if (e.target === shade) return open("");
     var b = e.target.closest("button");
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || b.closest(".kt-recbox")) return;
     if (b.dataset.tune) tune(b.dataset.tune);
     else if (b.dataset.step) step(b.dataset.step);
     else if (b.dataset.key) call("/key/" + b.dataset.key, function () { say(t("已送出，畫面約十幾秒後跟上")); });
@@ -294,7 +343,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && sheet) { e.stopPropagation(); return open(""); }
     if (e.key === "Tab" && sheet) {   // 焦點留在抽屜內
-      var f = [].filter.call(panel.querySelectorAll("button:not(:disabled)"), function (b) { return b.offsetParent; });
+      var f = [].filter.call(panel.querySelectorAll("button:not(:disabled), input:not(:disabled), a[href]"), function (b) { return b.offsetParent && b.tabIndex >= 0; });
       var edge = e.shiftKey ? f[0] : f[f.length - 1];
       if (document.activeElement === edge || document.activeElement === panel && e.shiftKey || !panel.contains(document.activeElement)) {
         e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus();
@@ -326,7 +375,7 @@
     drag.ready = Math.abs(dy) >= SWIPE && canStep(drag.dir);
     var c = neighbour(drag.dir), to = c ? c.number + " " + c.name : t(drag.dir === "up" ? "下一台" : "上一台");
     root.style.setProperty("--kt-drag", Math.max(-60, Math.min(60, dy * .4)) + "px");
-    text(hint, canStep(drag.dir) ? t(drag.ready ? "放開轉到 {0}" : "再滑一點，{0}", to) : t(locked() ? "錄影中，不能轉台或關機" : "現在不能轉台"));
+    text(hint, canStep(drag.dir) ? t(drag.ready ? "放開轉到 {0}" : "再滑一點，{0}", to) : t(!allowed() ? "登入後才能轉台" : locked() ? "錄影中，不能轉台或關機" : "現在不能轉台"));
     hint.className = "kt-hint show" + (drag.ready ? " ready" : "");
   }, { passive: true });
   document.addEventListener("touchend", function () {
@@ -352,12 +401,20 @@
   function refresh() {
     if (document.hidden || busy) return;
     checkChat();
-    Promise.all([fetch(API + "/state"), fetch("/api/status")].map(function (p) {
-      return p.then(function (r) { if (!r.ok) throw new Error(); return r.json(); });
+    var who = "";
+    Promise.all([fetch(API + "/state", { cache: "no-store" }), fetch("/api/status")].map(function (p, i) {
+      return p.then(function (r) { if (!r.ok) throw new Error(); if (!i) who = r.headers.get("X-TV-User") || ""; return r.json(); });
     })).then(function (r) {
       if (busy) return;
+      var first = user === undefined, was = user;
       var old = state && state.current;
       state = r[0]; online = !!r[1].online; viewers = r[1].viewerCount || 0;
+      user = who;
+      if (link("login")) {
+        if (syncChatName()) return;
+        if (!first && !was !== !user) { if (!user) closeChat(); else return location.reload(); }   // 在別的分頁登入了：重新載入才會有聊天
+        if (first && user && wanted === "rec" && link("rec")) setTimeout(open, 0, "rec");
+      }
       if (failed) { failed = false; say(""); }
       if (online) bootUntil = 0;
       if (online && old && state.current && old !== state.current) waiting();   // 別人換了台
@@ -371,31 +428,17 @@
     render();
   }).catch(function () {});
 
-  /* ---------- Owncast 選單與 custom-username 外掛有些字寫死英文，中文介面時換掉 ---------- */
+  /* ---------- Owncast 有些字寫死英文，中文介面時換掉 ---------- */
   var CHINESE = {
-    "Change name": "更改名稱", "Hide Chat (c)": "隱藏聊天（C）", "Show Chat (c)": "顯示聊天（C）",
-    "Pop out chat": "在新視窗開啟聊天", "Put chat back": "把聊天放回來", "Change Chat Display Name": "更改聊天名稱",
-    "Send a message to chat": "傳送訊息", "Chat is disabled": "聊天室已關閉", "New name must be different from current name": "新名稱要和目前的不同",
-    "Choose Your Chat Username": "取一個聊天名稱", "Please pick a custom display name before joining the stream and chat.": "開始觀看和聊天前，請先取一個名稱。",
-    "Assigned random name:": "系統給的名稱：", "Your custom username": "你的名稱", "Enter a custom display name...": "輸入名稱",
-    "Save Username": "儲存", "Saving...": "儲存中…", "Cancel": "取消", "Invalid username": "這個名稱不能用",
-    "Display name is required": "請輸入名稱", "Display name cannot be empty or contain only whitespace": "名稱不能是空白",
-    "Please choose a custom name different from your auto-generated name": "請取一個和系統給的不同的名稱",
-    "Display name cannot exceed 30 characters": "名稱最多 30 個字",
-    "Chat session is still initializing. Please try again in a moment": "聊天室還在連線，請稍後再試",
-    "Could not connect to Owncast chat server. Please try again": "連不上聊天室，請再試一次", "Failed to send username update": "名稱沒有存成功，請再試一次"
+    "Send a message to chat": "傳送訊息", "Chat is disabled": "聊天室已關閉"
   };
-  function toChinese(s) {
-    s = s || "";
-    return CHINESE[s] || CHINESE[s.replace(/\.$/, "")] ||
-      (/cannot change your name|already been registered/.test(s) ? "這個名稱已經有人使用，請換一個" : "");
-  }
+  function toChinese(s) { return CHINESE[(s || "").replace(/\.$/, "")] || ""; }
   function translate() {   // 只看這幾塊，並跳過觀眾的名稱與訊息
-    document.querySelectorAll("#custom-username-modal-overlay, .ant-dropdown, .ant-modal-root, #chat-input").forEach(function (box) {
+    document.querySelectorAll(".ant-modal-root, #chat-input").forEach(function (box) {
       var walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), n, zh;
       while ((n = walk.nextNode())) {
         zh = toChinese(n.nodeValue);
-        if (zh && !n.parentNode.closest('[data-testid="virtuoso-item-list"], #chat-input-content-editable, #custom-username-current-name, [class*="__username"]')) n.nodeValue = zh;
+        if (zh && !n.parentNode.closest('[data-testid="virtuoso-item-list"], #chat-input-content-editable, [class*="__username"]')) n.nodeValue = zh;
       }
       box.querySelectorAll("[placeholder]").forEach(function (el) {
         zh = toChinese(el.getAttribute("placeholder"));
