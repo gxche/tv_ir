@@ -93,6 +93,7 @@ html.kt-en #tv-remote .kt-rail button { font-size: 13px; }
 #tv-remote .kt-off { display: none; position: absolute; inset: 0; place-content: center; justify-items: center; gap: 10px; padding: 0 24px; text-align: center; }
 html.kt-offline #tv-remote .kt-off { display: grid; }
 html.kt-offline #tv-remote :is(.kt-now, .kt-rail, .kt-hint) { display: none; }
+html.kt-open:not(.kt-open-me) #tv-remote .kt-off { visibility: hidden; }   /* 錄影面板開著時不要疊在一起 */
 #tv-remote .kt-off h2 { font-size: 34px; font-weight: 700; line-height: 1.2; }
 #tv-remote .kt-off p { color: var(--kt-dim); }
 #tv-remote .kt-boot { margin-top: 18px; width: min(320px, 78vw); height: 60px; border-radius: 99px; background: #fff; color: #000; font-size: 20px; font-weight: 700; }
