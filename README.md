@@ -11,10 +11,11 @@
 - 繁體中文與英文，依瀏覽器的首選語言切換；網址加 `?lang=en` 或 `?lang=zh` 可指定。後台設定頁只有中文。Owncast 聊天寫死的英文也會一併換成中文
 - 隱藏 Owncast 的使用者選單（改名、Authenticate）
 - 選用：要登入才能操作（service 的 `LOGIN_URL`），沒登入只能看，見「登入」
-- 選用：接錄影服務（service 的 `REC_LOCK_URL`、`REC_API_URL`）。錄影中顯示結束時間並停用轉台與關機，觀看頁多一個「錄影」鍵，可立即錄影、預約、看清單
+- 選用：接錄影服務（service 的 `REC_LOCK_URL`、`REC_API_URL`）。錄影中顯示結束時間並停用轉台與關機，觀看頁多一個「錄影」鍵，可立即錄影、預約、編輯自己的預約、看清單
+- 按「開機」的人上線後自動播放（瀏覽器擋聲音時先靜音）；播放卡住 12 秒會自動重新載入串流；關機後播完緩衝才顯示「休息中」
 - 後台「遙控器設定」分頁：學習實體遙控器的按鍵、編輯頻道表
 
-> 預設能打開直播頁的人都能轉台和關機，而且所有觀眾看到的畫面會一起換。請只在家用網路或 VPN 內使用，或設定登入。
+> 預設能打開直播頁的人都能轉台和關機，而且所有觀眾看到的畫面會一起換。請只在家用網路或 VPN 內使用，或設定登入。**只填 `LOGIN_URL` 只會藏起按鈕，擋不住直接送出的請求**，一定要連反向代理一起設。
 
 ## 架構
 
@@ -28,6 +29,7 @@
 | `service/` | 遙控服務（Python、Docker），負責序列埠、按鍵碼與頻道表 |
 | `firmware/tv_ir/` | Arduino 韌體 |
 | `build_plugin.py` | 把 `plugin/` 打包成 `tv-remote.ocpkg` |
+| `examples/` | 登入用的反向代理範例 |
 | `tests/` | 用假的 Arduino 測試服務 |
 | `DESIGN.md` | 介面設計規則 |
 
@@ -82,13 +84,27 @@ python build_plugin.py   # 產生 tv-remote.ocpkg
 
 ## 登入（選用）
 
-外掛本身不驗證身分，要靠 Owncast 前面的反向代理（例如 nginx `auth_request` 加 Authentik）。設定 `LOGIN_URL` 後，代理必須做到：
+外掛本身不驗證身分，要靠 Owncast 前面的反向代理。nginx 加 Authentik 可以直接改 [`examples/nginx-authentik.conf`](examples/nginx-authentik.conf)；其他組合請自行做到以下幾點：
+
+| 設定 | 結果 |
+|---|---|
+| 都不設（預設） | 能打開直播頁的人都能轉台、關機；後台設定頁仍要 Owncast 管理員密碼 |
+| 只填 `LOGIN_URL` | 按鈕藏起來，但直接送請求仍能操作，**不算有權限控管** |
+| `LOGIN_URL` 加反向代理 | 沒登入只能看 |
+
+代理必須做到：
 
 - `GET /plugins/tv-remote/api/state`：任何人可讀；已登入時加上回應標頭 `X-TV-User: 帳號`。
 - `/plugins/tv-remote/api/` 其餘路徑、`/ws`、`/api/chat`、錄影服務：沒登入回 401。
 - 沒登入時把 `/` 與 `/api/config` 的 `chatDisabled` 改成 `true`，`/api/chat/register` 回 `{}`（回錯誤會讓 Owncast 整頁顯示故障）。
 - 已登入時，`/api/chat/register` 帶 `X-Forwarded-User: 帳號`，聊天名稱就是帳號。
 - 不能讓人直接連到 Owncast 的埠，否則以上都能繞過。
+
+設好後先確認沒登入時真的會被擋，要回 401：
+
+```sh
+curl -i -X POST -H "X-TV-Remote: 1" https://tv.example.com/plugins/tv-remote/api/key/ok
+```
 
 ## 使用限制
 
