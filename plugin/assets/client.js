@@ -134,7 +134,8 @@
   function render() {
     text($(".kt-site"), site);
     if (document.title !== site) document.title = site;
-    html.classList.toggle("kt-offline", online === false);
+    var off = online === false && !draining;
+    if (off !== html.classList.contains("kt-offline")) { html.classList.toggle("kt-offline", off); wake(); }   // 控制可能正收起，不叫醒的話「開機」第一下會點不到
     if (!state) return;
     var ok = allowed(), acct = ok && !!user;
     html.classList.toggle("kt-in", ok); html.classList.toggle("kt-out", !ok);
@@ -176,7 +177,7 @@
     root.querySelectorAll("[data-open]").forEach(function (b) {
       b.disabled = !online && /list|pad/.test(b.dataset.open); b.setAttribute("aria-expanded", String(sheet === b.dataset.open));
     });
-    power.disabled = busy || locked() || !has("power");
+    power.disabled = busy || !online || locked() || !has("power");   // 緩衝還在播時機上盒已經關了，再按會變成開機
     power.classList.toggle("confirm", confirming);
     text(power.lastChild, t(confirming ? "確定關機" : "關機"));
     var mark = chatBtn.lastChild;
@@ -340,7 +341,7 @@
     else if (b.dataset.open) open(sheet === b.dataset.open ? "" : b.dataset.open);
     else if (b === power) onPower();
     else if (b === chatBtn) toggleChat();
-    else if (b === boot) call("/key/power", function () { bootUntil = Date.now() + 60000; say(""); });
+    else if (b === boot) call("/key/power", function () { bootUntil = Date.now() + 60000; playUntil = Date.now() + 120000; say(""); });
     else open("");
   });
   document.addEventListener("keydown", function (e) {
@@ -400,6 +401,50 @@
   }
   ["pointermove", "pointerdown", "keydown", "focusin"].forEach(function (n) { document.addEventListener(n, wake, { passive: true }); });
 
+  /* ---------- 播放器：開機後自動播放、卡住時重新載入、關機後播完緩衝 ---------- */
+  var playUntil = 0, starting = false, movedAt = 0, movedTo = -1, draining = false, offAt = 0;
+  var BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255], [0, 0, 0]], probe;
+  function isBars(v) {   // 機上盒關機後擷取卡輸出八色彩條，判斷方式同 tv_stream.py
+    try {
+      if (!probe) { var c = document.createElement("canvas"); c.width = 8; c.height = 4; probe = c.getContext("2d", { willReadFrequently: true }); }
+      probe.drawImage(v, 0, 0, 8, 4);
+      var d = probe.getImageData(0, 0, 8, 4).data;
+      for (var i = 0; i < 32; i++) for (var k = 0; k < 3; k++) if (Math.abs(d[i * 4 + k] - BARS[i % 8][k]) >= 60) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+  function startPlaying(p) {
+    starting = true;
+    var done = function () { if (!p.paused()) playUntil = 0; };
+    Promise.resolve(p.play()).then(done, function (e) {
+      if (!e || e.name !== "NotAllowedError") return;   // 還沒載好：下一秒再試
+      var volume = localStorage.getItem("owncast_volume");
+      p.muted(true);
+      return Promise.resolve(p.play()).then(function () {
+        done(); if (!p.paused()) p.trigger("autoplay-success");   // Owncast 收到後會顯示取消靜音的按鈕
+        setTimeout(function () { if (volume === null) localStorage.removeItem("owncast_volume"); else localStorage.setItem("owncast_volume", volume); }, 500);   // 不要把靜音記成觀眾的音量
+      });
+    }).catch(function () {}).then(function () { starting = false; });
+  }
+  function watchVideo() {
+    var v = document.querySelector("#player video"), box = document.querySelector("#player .video-js"), p = box && box.player, now = Date.now();
+    var playing = !!v && !v.paused && !v.ended;
+    if (!playing || v.currentTime !== movedTo) { movedAt = now; movedTo = v ? v.currentTime : -1; }
+    if (online && p) {
+      if (v.paused && now < playUntil && !starting) startPlaying(p);
+      else if (playing && now - movedAt > 12000) {   // 顯示播放中卻沒有前進：只重載串流，不必重新整理整頁
+        movedAt = now; starting = false; playUntil = now + 60000;
+        p.src(p.currentSources());
+      }
+    }
+    if (online !== false) offAt = 0; else if (!offAt) offAt = now;
+    var was = draining;
+    draining = online === false && playing && now - movedAt < 4000 && now - offAt < 40000 && (was || now - offAt < 1500) && !isBars(v);
+    if (online === false && playing && !draining) v.pause();   // 後面只剩彩條；停下來 Owncast 才會收掉播放器
+    if (was !== draining) render();
+  }
+  setInterval(watchVideo, 1000);
+
   /* ---------- 輪詢 ---------- */
   // 訪客也能看，所以頁面不會轉去登入；改在背景走一次登入流程。SSO 已登入就直接完成（refresh 發現後會重新載入），
   // 沒登入時會停在 SSO 登入頁，它禁止嵌入，所以什麼都不會發生。每次開頁、登入失效、切回分頁各試一次
@@ -424,6 +469,7 @@
       var first = user === undefined, was = user;
       var old = state && state.current;
       state = r[0]; online = !!r[1].online; viewers = r[1].viewerCount || 0;
+      watchVideo();
       user = who;
       if (link("login")) {
         if (syncChatName()) return;
