@@ -61,8 +61,8 @@
       '<button type="button" data-open="list" aria-expanded="false">' + icon("M4 6h16M4 12h16M4 18h16") + '<span>' + t("頻道") + '</span></button>' +
       '<button type="button" data-open="pad" aria-expanded="false">' + icon("M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01") + '<span>' + t("按鍵") + '</span></button>' +
       '<button type="button" class="kt-chat" aria-pressed="false">' + icon("M4 5h16v11H11l-5 4v-4H4z") + '<span>' + t("聊天") + '</span><b class="kt-badge" hidden></b></button>' +
-      '<button type="button" class="kt-power">' + icon("M12 3v9M6.3 7a8 8 0 1 0 11.4 0") + '<span>' + t("關機") + '</span></button>' +
       '<a class="kt-rec" target="_blank" rel="noopener" hidden>' + icon("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z") + '<span>' + t("錄影") + '</span></a>' +
+      '<button type="button" class="kt-power">' + icon("M12 3v9M6.3 7a8 8 0 1 0 11.4 0") + '<span>' + t("關機") + '</span></button>' +
     '</nav>' +
     '<div class="kt-hint" aria-hidden="true"></div>' +
     '<div class="kt-shade" hidden></div>' +
