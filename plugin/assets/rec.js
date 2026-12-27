@@ -219,9 +219,12 @@ window.__tvRec = function (box, ctx) {
 
   function draw() { if (S) { drawNow(); drawPlan(); drawPlans(); drawFiles(); } }
   function pick(k) {
+    const sheet = box.parentElement, from = S && tab && k !== tab && !matchMedia("(prefers-reduced-motion: reduce)").matches ? sheet.offsetHeight : 0;
     tab = k;
     ["now", "plan", "list"].forEach(x => { $(x).hidden = x !== k; $("tab-" + x).setAttribute("aria-selected", x === k); $("tab-" + x).tabIndex = x === k ? 0 : -1; });
     draw();
+    // 各分頁高度不同，換頁時平滑過渡，不要跳動
+    if (from) sheet.animate([{ height: from + "px" }, { height: sheet.offsetHeight + "px" }], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
   }
 
   /* ---------- 送出 ---------- */
