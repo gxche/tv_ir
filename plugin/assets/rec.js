@@ -12,7 +12,7 @@ window.__tvRec = function (box, ctx) {
     "共 {0}，約 {1} GB。": "{0} total, about {1} GB. ", "錄影中不能從網頁轉台或關機。": "Nobody can change channel or turn off while recording.",
     "已用 {0}。滿 {1} GB 會自動刪除最舊的，在 Jellyfin 按愛心的會保留。": "{0} used. The oldest are deleted after {1} GB. Favourites in Jellyfin are kept.",
     "存檔中": "Saving", "{0} 的預約沒有錄成：{1}": "Scheduled for {0} but not recorded: {1}", "存檔失敗：{0}": "Could not be saved: {0}",
-    "錄好的節目會出現在這裡。": "Finished recordings appear here.", "目前沒有預約。": "Nothing scheduled.",
+    "錄好的節目會出現在這裡。": "Finished recordings appear here.", "目前沒有預約。": "Nothing scheduled.", "由 {0} 預約": "scheduled by {0}",
     "只錄一次": "Once", "每天": "Every day", "週一到週五": "Weekdays", "每週{0}": "Every {0}", "今天": "Today", "明天": "Tomorrow",
     "找不到這個頻道": "No such channel", "已經過了": "Already past", "隔天，共 {0}": "Next day, {0} total", "共 {0}": "{0} total",
     "約 {0} GB。時間到會自動開機、轉台，正在看的人也會一起換台。": "About {0} GB. The box turns on and changes channel by itself, for everyone watching.",
@@ -187,7 +187,7 @@ window.__tvRec = function (box, ctx) {
     $("plans").replaceChildren(...S.schedules.map(x => {
       const c = S.channels.find(c => c.number === x.number), ch = `CH${x.number}${c ? " " + c.name : ""}`, title = x.title || ch;
       const rep = !x.days.length ? "" : and + (x.days.length === 7 ? t("每天") : x.days.join() === "0,1,2,3,4" ? t("週一到週五") : t("每週{0}", x.days.map(n => WEEK[(n + 1) % 7]).join(EN ? ", " : "、")));
-      const li = item(title, `${day(x.start)} ${hm(x.start)}–${hm(x.start + x.minutes * 60)}${x.title ? and + ch : ""}${rep}`);
+      const li = item(title, `${day(x.start)} ${hm(x.start)}–${hm(x.start + x.minutes * 60)}${x.title ? and + ch : ""}${rep}${and}${t("由 {0} 預約", x.owner)}`);
       if (S.admin || x.owner === S.user) {
         const on = cancel === x.id, b = el("button", t(on ? "確定取消" : "取消"), on ? "kr-sure" : ""); b.type = "button"; b.disabled = busy;
         b.setAttribute("aria-label", t(on ? "確定取消預約 {0}" : "取消預約 {0}", title));
