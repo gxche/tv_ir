@@ -230,8 +230,8 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kt-recbox { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 16px; line-height: 1.5; }
 #tv-remote .kr-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 4px 0; scrollbar-width: thin; scrollbar-color: #666 transparent; }
 #tv-remote .kr-dim { color: var(--kt-dim); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
-#tv-remote .kr-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 28px; background: #000; }
-#tv-remote .kr-tabs button { min-height: 44px; border-radius: 24px; color: var(--kt-dim); }
+#tv-remote .kr-tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 28px; background: #000; }
+#tv-remote .kr-tabs button { min-height: 44px; line-height: 1.2; border-radius: 24px; color: var(--kt-dim); }
 #tv-remote .kr-tabs button:hover { color: #fff; }
 #tv-remote .kr-tabs button[aria-selected="true"] { background: #fff; color: #000; font-weight: 700; }
 #tv-remote .kr-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
@@ -264,7 +264,7 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kr-panel .kr-main { width: 100%; min-height: 52px; border-radius: 26px; background: #fff; color: #000; font-weight: 700; }
 #tv-remote .kr-panel .kr-main:hover:not(:disabled) { background: #ddd; }
 #tv-remote .kr-panel .kr-sure, #tv-remote .kr-panel .kr-sure:hover:not(:disabled) { background: var(--kt-red); }
-#tv-remote .kr-foot { position: sticky; bottom: 0; margin-top: 16px; padding: 12px 0 4px; background: var(--kt-sheet); display: grid; gap: 10px; }
+#tv-remote .kr-foot { position: sticky; bottom: 0; z-index: 2; margin-top: 16px; padding: 12px 0 4px; background: var(--kt-sheet); display: grid; gap: 10px; }
 #tv-remote .kr-actions { display: flex; gap: 10px; }
 #tv-remote .kr-actions button { flex: 1; padding: 0 8px; }
 #tv-remote .kr-msg { color: #ffaba3; font-weight: 500; }
@@ -286,7 +286,21 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kr-panel li > button + button { margin-left: -8px; }
 #tv-remote .kr-panel .kr-edit { width: 48px; padding: 0; display: grid; place-items: center; }
 #tv-remote .kr-edit svg { width: 20px; height: 20px; }
-@media (max-height: 560px), (max-aspect-ratio: 78/100) and (max-height: 760px) { #tv-remote .kr-foot { position: static; } }   /* 矮螢幕留給表單，不固定按鈕 */
+/* 往下捲去調結束時間時，畫面留在上方；外圈同色陰影是用來遮住圓角外露出的內容 */
+#tv-remote .kr-shot { position: sticky; top: 0; z-index: 1; box-shadow: 0 0 0 10px var(--kt-sheet); aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; display: grid; place-items: center; }
+#tv-remote .kr-shot :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#tv-remote .kr-shot img { transition: opacity .15s ease-out; }
+#tv-remote .kr-shot.kr-wait img { opacity: .55; }
+#tv-remote .kr-shot video { pointer-events: auto; background: #000; }
+#tv-remote .kr-shot > span { position: absolute; left: 8px; top: 8px; padding: 2px 10px; border-radius: 6px; background: #000000d9; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#tv-remote .kr-shot.kr-playing > :is(span, p, img) { display: none; }
+#tv-remote .kr-panel .kr-secs { width: 9.4ch; }
+#tv-remote .kr-nudge { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 8px; }
+#tv-remote .kr-panel .kr-nudge button { min-height: 44px; padding: 0 4px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+/* 剪片段要看清楚選到的畫面，直式時抽屜可以蓋過電視 */
+@media (max-aspect-ratio: 78/100) { html:not(.kt-kb) #tv-remote .kt-sheet[data-show="rec"][data-tab="clip"] { max-height: calc(100dvh - 64px); } }
+@media (max-height: 560px), (max-aspect-ratio: 78/100) and (max-height: 760px) { #tv-remote .kr-foot { position: static; } }
+@media (max-height: 560px) { #tv-remote .kr-shot { position: relative; } }   /* 矮螢幕留給表單，不固定按鈕 */
 
 @media (prefers-reduced-motion: reduce) {
   #tv-remote *, html.kt [class*="__mainColumn"] > * { transition: none !important; animation: none !important; }
