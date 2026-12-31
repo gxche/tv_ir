@@ -144,8 +144,11 @@
     [["library", ".kt-library"], ["logout", ".kt-logout"]].forEach(function (x) { $(x[1]).hidden = !link(x[0]); $(x[1]).href = link(x[0]); });
     if (sheet && (!ok || !online && (sheet === "list" || sheet === "pad"))) open("");
     var n = state.current, ch = find(n);
-    var clock = function (at) { return new Date(at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); };
-    var until = locked() && clock(state.recording.end), next = state.upcoming && state.upcoming.number !== n && t("{0} 將自動轉台錄影", clock(state.upcoming.start));
+    var clock = function (at, offset) {   // 錄影服務有給時區就用它的，不看觀看裝置的
+      var o = typeof offset === "number", d = new Date((at + (o ? offset : 0)) * 1000);
+      return [o ? d.getUTCHours() : d.getHours(), o ? d.getUTCMinutes() : d.getMinutes()].map(function (n) { return String(n).padStart(2, "0"); }).join(":");
+    };
+    var until = locked() && clock(state.recording.end, state.recording.utc_offset), next = state.upcoming && state.upcoming.number !== n && t("{0} 將自動轉台錄影", clock(state.upcoming.start, state.upcoming.utc_offset));
     text($(".kt-viewers"), [until && "● " + t("錄影中，到 {0}", until), next, online && viewers && t("{0} 人在看", viewers)].filter(Boolean).join("　"));
     rec.hidden = $(".kt-plan").hidden = !link("rec");
     text(rec.lastChild, t(locked() ? "錄影中" : "錄影"));
@@ -252,7 +255,7 @@
     panel.setAttribute("aria-label", title);
     text($(".kt-sheet h2"), title);
     if (name === "rec") {
-      recorder = recorder || window.__tvRec($(".kt-recbox"), { en: EN, api: link("rec"), library: link("library"), changed: refresh,
+      recorder = recorder || window.__tvRec($(".kt-recbox"), { en: EN, api: link("rec"), library: link("library"), changed: refresh, root: root, close: function () { open(""); },
         expired: function () { user = ""; askSso = true; render(); say(t("登入已過期，請重新登入"), true); } });
       recorder.show(online);
     }

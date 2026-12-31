@@ -40,7 +40,7 @@
 - Arduino Uno、紅外線發射模組、紅外線接收模組
 - 遙控器須為標準 NEC 格式，其他格式韌體無法重送
 
-直播畫面的來源（例如 HDMI 擷取卡推流）與錄影服務不在這個專案內。錄影服務只需在 `REC_LOCK_URL` 回傳 `{"recording": {"end": Unix 秒數}}`，沒在錄影則回傳 `{"recording": null}`；可另附 `"upcoming": {"start": Unix 秒數, "number": 台號}`，觀看頁會提示即將自動轉台。錄影服務自己要轉台時帶 `X-Recorder: 1` 標頭，直接呼叫 service 即可略過鎖定。
+直播畫面的來源（例如 HDMI 擷取卡推流）與錄影服務不在這個專案內。錄影服務只需在 `REC_LOCK_URL` 回傳 `{"recording": {"end": Unix 秒數}}`，沒在錄影則回傳 `{"recording": null}`；可另附 `"upcoming": {"start": Unix 秒數, "number": 台號}`；兩者都可加 `"utc_offset": 秒數`，時刻就照那個時區顯示，觀看頁會提示即將自動轉台。錄影服務自己要轉台時帶 `X-Recorder: 1` 標頭，直接呼叫 service 即可略過鎖定。
 
 ## 安裝
 
