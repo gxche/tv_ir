@@ -502,9 +502,11 @@
   ["pointermove", "pointerdown", "keydown", "focusin"].forEach(function (n) { document.addEventListener(n, wake, { passive: true }); });
 
   /* ---------- 播放器：開機後自動播放、卡住時重新載入、關機後播完緩衝 ---------- */
-  var playUntil = 0, starting = false, movedAt = 0, movedTo = -1, draining = false, offAt = 0, isBars = window.__tvBars;
+  var playUntil = 0, starting = false, movedAt = 0, movedTo = -1, draining = false, offAt = 0, seenAt = 0, isBars = window.__tvBars;   // seenAt：從何時開始一直是彩條
   function checkBars(v) {   // 彩條一出現就蓋掉；正在播剩下的緩衝時，到這裡就是播完了
-    var b = !!v && isBars(v);
+    var b = !!v && isBars(v), now = Date.now();
+    seenAt = b ? seenAt || now : 0;
+    if (online && !stopping && now - seenAt > OFF_LIMIT) b = false;   // 真的關機，伺服器早就離線了：這是電視台收播的條紋，照常播
     if (b === bars) return;
     bars = b; barsAt = b ? Date.now() : 0;
     html.classList.toggle("kt-dark", b);

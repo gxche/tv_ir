@@ -4,9 +4,10 @@ const SRC = fs.readFileSync(new URL("../plugin/assets/live.js", import.meta.url)
 
 function world({ status = 200, type = "application/octet-stream", url = "/now/live.mjpg" } = {}) {
   const w = { now: 1e12, asked: [], drawn: [], dark: 0, aborted: 0, changed: [], can: true, feed: null, end: null, tick: null, store: { owncast_volume: "0.8" } };
-  // 看彩條用的小畫布沒有 className；名稱是 bars 的畫面讀出來就是八色彩條
-  const BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255], [0, 0, 0]];
-  const el = () => ({ dataset: {}, classList: { add() {}, remove() {} }, style: {}, append() {}, setAttribute() {}, getContext() { let seen; return { drawImage: (i) => { seen = i.text; if (this.className) w.drawn.push(i.text); }, getImageData: () => ({ data: Array.from({ length: 128 }, (_, k) => seen === "bars" && k % 4 < 3 ? BARS[(k >> 2) % 8][k % 4] : 128) }) }; }, remove() { this.isConnected = false; } });
+  // 看彩條用的小畫布沒有 className；名稱是 bars 的畫面讀出來是擷取卡的彩條，station 是電視台收播的條紋（都是實際量到的顏色）
+  const COLOURS = { bars: [[254, 253, 254], [247, 253, 0], [1, 252, 250], [6, 249, 0], [252, 1, 250], [246, 3, 0], [1, 0, 252], [1, 1, 1]],
+    station: [[252, 252, 251], [250, 255, 11], [21, 255, 245], [17, 255, 4], [229, 0, 241], [228, 0, 2], [1, 0, 238], [0, 0, 2]] };
+  const el = () => ({ dataset: {}, classList: { add() {}, remove() {} }, style: {}, append() {}, setAttribute() {}, getContext() { let seen; return { drawImage: (i) => { seen = i.text; if (this.className) w.drawn.push(i.text); }, getImageData: () => ({ data: Array.from({ length: 128 }, (_, k) => COLOURS[seen] && k % 4 < 3 ? COLOURS[seen][(k >> 2) % 8][k % 4] : 128) }) }; }, remove() { this.isConnected = false; } });
   const video = { muted: false, paused: false, currentTime: 100, after: (...e) => e.forEach((x) => { x.isConnected = true; }), play: async () => {} };
   // 主要直播：播放器的第 100 秒是 12 秒前收到的
   const seg = { start: 100, dateTimeObject: new Date(w.now - 12000) };
@@ -75,4 +76,9 @@ test("colour bars are never drawn: hold the last picture, then return to the mai
   await w.pass(2000); assert.ok(!w.live.on && !w.video.muted);
   w.live.touch(0); await settle(); await w.pass(4000); assert.ok(!w.live.on); assert.deepEqual(w.changed, [true, false], "關機後再按鍵也不會打開");
   assert.ok(!w.drawn.includes("bars"));
+});
+test("a station's off-air bars are a programme and stay on screen", async () => {
+  const w = world(); w.onstep = () => w.feed && w.tick && w.feed(frame("station", w));
+  w.live.panel(true); await settle(); await w.pass(6000);
+  assert.ok(w.live.on && !w.dark); assert.ok(w.drawn.includes("station"));
 });

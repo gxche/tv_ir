@@ -27,7 +27,8 @@
   }
   window.__tvMuteLive = muteLive;
 
-  /* ---------- 彩條：機上盒關機後擷取卡輸出八色彩條，判斷方式同 tv_stream.py。影片、圖片都能看 ---------- */
+  /* ---------- 彩條：機上盒關機後擷取卡輸出八色彩條。影片、圖片都能看
+     電視台收播的條紋也是這八色，但經過機上盒會偏一點：實測擷取卡最多差 9，電視台至少差 25。顏色剛好一樣的，由 client.js 看伺服器是不是一直在線上 ---------- */
   var BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255], [0, 0, 0]], probe;
   function isBars(v) {
     try {
@@ -35,7 +36,7 @@
       if (!probe) { var c = document.createElement("canvas"); c.width = 8; c.height = 4; probe = c.getContext("2d", { willReadFrequently: false }); }   // 每一格都看：留在 GPU 縮小只讀 32 點，比整格轉到 CPU 快兩倍以上
       probe.drawImage(v, 0, 0, 8, 4);
       var d = probe.getImageData(0, 0, 8, 4).data;
-      for (var i = 0; i < 32; i++) for (var k = 0; k < 3; k++) if (Math.abs(d[i * 4 + k] - BARS[i % 8][k]) >= 60) return false;
+      for (var i = 0; i < 32; i++) for (var k = 0; k < 3; k++) if (Math.abs(d[i * 4 + k] - BARS[i % 8][k]) >= 16) return false;
       return true;
     } catch (e) { return false; }
   }
