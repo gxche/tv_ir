@@ -15,7 +15,8 @@ LINKS = {k: os.environ.get(v, "") for k, v in (("login", "LOGIN_URL"), ("logout"
 KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789",
         "back", "info", "guide", "audio",
         "scan", "eco", "picture", "left", "right", "vol_up", "vol_down", "mute"]   # 這一行外掛只讓後台使用，原因見 README
-STAY = {"power", "left", "right", "info", "guide", "audio"}   # 不會換頻道的按鍵；其他的按了就不知道是哪一台
+MENUS = {"guide", "info", "audio"}
+STAY = {"power", "left", "right", *MENUS}   # 不會換頻道的按鍵；其他的按了就不知道是哪一台
 SHARED = {"vol_up": "right", "vol_down": "left"}   # 沒開選單時左右就是調音量；沒有單獨學過音量就用左右的碼
 SAME_OK = ({"up", "nav_up"}, {"down", "nav_down"}, *({k, v} for k, v in SHARED.items()))   # 有些遙控器這幾組是同一個訊號
 DIGITS = 3         # 機上盒面板顯示三位數，補零後不必等輸入逾時
@@ -55,7 +56,7 @@ observed = False    # current 是從畫面認出來的，不是網頁選的
 learning = {"key": None, "status": "idle", "message": "", "reason": "", "same": ""}
 last_power = last_sent = -60
 list_open = False   # 由 OK 鍵的次數推算；用實體遙控器開關列表時會不準
-guide_open = False  # 節目表同樣會擋住數字鍵
+menu = ""           # 開著的選單是哪個鍵打開的；節目表、資訊、聲音選單同樣會擋住數字鍵
 busy = threading.Lock()
 aim = threading.Lock()   # 保護 learning 與 armed
 armed = False       # 韌體正在等訊號，中途不能取消，只能改成學別的鍵
@@ -142,17 +143,18 @@ def observe(n):
     set_current(n, seen=True)
 
 
-def close_list():
-    """頻道列表或節目表開著時機上盒會忽略數字鍵與頻道 +/-；OK 會選定並關閉列表，節目表用返回鍵關。"""
-    global list_open, guide_open
-    if list_open or guide_open:
-        press("ok" if list_open else "back" if "back" in codes else "guide")
-        list_open = guide_open = False
+def close_list(sure=False):
+    """頻道列表或選單開著時機上盒會忽略數字鍵與頻道 +/-；OK 會選定並關閉列表，選單用返回鍵關。
+    sure：可能有人用實體遙控器開了選單，這裡不會知道，所以一律先關。沒有選單時返回鍵會跳到上一台，只能用在接著就會輸入台號的時候。"""
+    global list_open, menu
+    if list_open or menu or sure and "back" in codes:
+        press("ok" if list_open else "back" if "back" in codes else menu)
+        list_open, menu = False, ""
         time.sleep(LIST_CLOSE)
 
 
 def do_key(key):
-    global last_power, last_sent, list_open, guide_open
+    global last_power, last_sent, list_open, menu
     if key not in KEYS:
         raise Oops(404, "沒有這個按鍵")
     need(key)
@@ -165,23 +167,23 @@ def do_key(key):
     press(key)
     last_sent = time.monotonic()
     if key == "ok":
-        list_open = not list_open and not guide_open   # 在節目表裡按 OK 不會打開頻道列表
-    elif key == "guide":
-        list_open, guide_open = False, True
+        list_open = not list_open and not menu   # 在選單裡按 OK 不會打開頻道列表
+    elif key in MENUS:
+        list_open, menu = False, key
     elif key in ("power", "back"):
-        list_open = guide_open = False
+        list_open, menu = False, ""
     if key not in STAY:
         set_current(None)   # 不知道實際跳到哪一台
 
 
-def do_tune(n):
+def do_tune(n, sure=False):
     global last_sent
     if not 0 < n < 10 ** DIGITS:
         raise Oops(400, "頻道號碼不正確")
     digits = str(n).zfill(DIGITS)
     need(*digits)
     set_current(None)
-    close_list()
+    close_list(sure)
     for i, d in enumerate(digits):
         if i:
             time.sleep(KEY_GAP)
@@ -306,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "key":
                 do_key(arg)
             elif action == "tune":
-                do_tune(int(arg))
+                do_tune(int(arg), sure=bool(recorder))   # 預約錄影一定要轉得過去
             elif action == "channels":
                 set_channels(json.loads(body))
             elif action == "learn":

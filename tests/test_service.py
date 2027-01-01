@@ -43,7 +43,8 @@ class Service(unittest.TestCase):
     def setUp(self):
         t.KEY_GAP = t.LIST_CLOSE = 0
         t.codes = {k: nec(i) for i, k in enumerate(t.KEYS)}
-        t.list_open = t.guide_open = t.observed = False
+        t.list_open = t.observed = False
+        t.menu = ""
         t.last_power = t.last_sent = -60
         sent.clear(); heard.clear()
 
@@ -104,7 +105,7 @@ class Service(unittest.TestCase):
         self.assertEqual(post("/tune/5", recorder=True)[0], 200)   # 預約錄影自己轉台
         t.last_rec = None
         self.assertEqual(post("/tune/5")[0], 200)
-        self.assertEqual(len(sent), 6)
+        self.assertEqual(len(sent), 7)   # 最後一次是錄影服務轉台，會先送返回
 
     def test_new_keys_are_refused_while_recording(self):
         post = self.serve()
@@ -133,6 +134,30 @@ class Service(unittest.TestCase):
         t.do_key("guide")
         t.do_tune(4)
         self.assertEqual(sent[3:5], [t.codes["guide"]] * 2)
+
+    def test_info_and_audio_menus_are_closed_before_tuning(self):
+        for key in ("info", "audio"):
+            sent.clear()
+            t.do_key(key)
+            t.do_tune(2)
+            self.assertEqual(sent, [t.codes[k] for k in (key, "back", "0", "0", "2")])
+            sent.clear()
+            t.do_key(key)
+            t.do_key("back")   # 自己關了就不多送：沒有選單時返回鍵會跳到上一台
+            t.do_tune(2)
+            self.assertEqual(sent, [t.codes[k] for k in (key, "back", "0", "0", "2")])
+
+    def test_recorder_always_closes_menus_opened_with_the_real_remote(self):
+        post = self.serve()
+        self.assertEqual(post("/tune/2", recorder=True)[0], 200)
+        self.assertEqual(sent, [t.codes[k] for k in ("back", "0", "0", "2")])
+        sent.clear()
+        self.assertEqual(post("/tune/2")[0], 200)   # 觀眾轉台不用，免得先閃過上一台
+        self.assertEqual(sent, [t.codes[k] for k in ("0", "0", "2")])
+        sent.clear()
+        del t.codes["back"]
+        self.assertEqual(post("/tune/2", recorder=True)[0], 200)
+        self.assertEqual(len(sent), 3)
 
     def test_observed_channel_updates_without_sending(self):
         post = self.serve()
@@ -241,7 +266,7 @@ class Service(unittest.TestCase):
         post("/learn/scan")
         threading.Timer(.3, heard.append, ["ERROR:TIMEOUT"]).start()
         self.assertEqual(post("/tune/5", recorder=True)[0], 200)
-        self.assertEqual(len(sent), 3)
+        self.assertEqual(len(sent), 4)
 
     def test_unreachable_recorder_keeps_last_answer_until_it_ends(self):
         self.addCleanup(setattr, t, "REC_LOCK", "")
