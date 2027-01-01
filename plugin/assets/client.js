@@ -23,7 +23,7 @@
     "所有人的直播都會中斷，再按一次關機": "This stops the stream for everyone. Press again to turn off",
     "已送出關機，直播稍後結束": "Turning off, the stream will end shortly",
     "聊天室目前隱藏，按 C 鍵打開": "Chat is hidden. Press C to show it",
-    "登入": "Sign in", "登出": "Sign out", "帳號": "Account", "看錄影": "Watch recordings", "錄影與預約": "Recordings and schedule",
+    "登入": "Sign in", "登出": "Sign out", "帳號": "Account", "錄影與預約": "Recordings and schedule",
     "登入後可以轉台、錄影和聊天": "Sign in to change channel, record and chat", "登入後可以開機": "Sign in to turn on the TV",
     "登入後才能轉台": "Sign in to change channel", "登入已過期，請重新登入": "Your sign-in has expired. Please sign in again",
     "放開轉到 {0}": "Release for {0}", "再滑一點，{0}": "Keep swiping for {0}", "現在不能轉台": "Can't change channel right now",
@@ -56,7 +56,7 @@
 
   var root = document.createElement("div");
   root.id = "tv-remote";
-  // Owncast 的 <base target="_blank"> 讓連結預設開新分頁；登入、登出要留在原分頁，看錄影照舊開新分頁
+  // Owncast 的 <base target="_blank"> 讓連結預設開新分頁；登入、登出要留在原分頁，看錄影（rec.js）照舊開新分頁
   root.innerHTML =
     '<div class="kt-top"><h1 class="kt-site"></h1><span class="kt-viewers"></span>' +
       '<button type="button" class="kt-me" data-open="me" aria-expanded="false" hidden>' + icon("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20a7.5 7.5 0 0 1 15 0") + '<span></span></button></div>' +
@@ -86,7 +86,7 @@
         '<div class="kt-keys" role="group" aria-label="' + t("遙控器按鍵") + '"></div>' +
         '<div class="kt-more" role="group" aria-label="' + t("更多按鍵") + '"></div></div>' +
       '<div class="kt-recbox"></div>' +
-      '<div class="kt-acct"><a class="kt-library">' + t("看錄影") + '</a><a target="_self" class="kt-logout">' + t("登出") + '</a></div>' +
+      '<div class="kt-acct"><a target="_self" class="kt-logout">' + t("登出") + '</a></div>' +
     '</section>';
   var $ = function (s) { return root.querySelector(s); };
   var list = $(".kt-list"), msg = $(".kt-msg"), power = $(".kt-power"), boot = $("button.kt-boot"), me = $(".kt-me"),
@@ -152,7 +152,7 @@
     html.classList.toggle("kt-in", ok); html.classList.toggle("kt-out", !ok);
     root.querySelectorAll(".kt-login").forEach(function (a) { a.href = link("login"); });
     me.hidden = !acct; text(me.lastChild, user || ""); me.setAttribute("aria-label", t("帳號") + " " + (user || ""));
-    [["library", ".kt-library"], ["logout", ".kt-logout"]].forEach(function (x) { $(x[1]).hidden = !link(x[0]); $(x[1]).href = link(x[0]); });
+    $(".kt-logout").hidden = !link("logout"); $(".kt-logout").href = link("logout");
     if (sheet && (!ok || !online && (sheet === "list" || sheet === "pad"))) open("");
     var n = state.current, ch = find(n);
     var clock = function (at, offset) {   // 錄影服務有給時區就用它的，不看觀看裝置的

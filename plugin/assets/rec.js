@@ -3,11 +3,13 @@ window.__tvRec = function (box, ctx) {
   "use strict";
   const EN = ctx.en;
   const ENGLISH = {   // 以中文原文為鍵，服務端回傳的錯誤也從這裡查
-    "現在錄": "Record now", "預約": "Schedule", "清單": "List", "讀取中": "Loading", "名稱": "Name", "留空就用頻道名稱": "Leave blank to use the channel name",
+    "錄影": "Record", "什麼時候開始": "When to start", "往前補": "From earlier", "稍後": "Later", "預約下一個": "Schedule the next one", "清單": "List", "讀取中": "Loading", "名稱": "Name", "留空就用頻道名稱": "Leave blank to use the channel name",
     "開始": "Start", "結束": "End", "現在": "Now", "開始時間": "Start time", "結束時間": "End time", "錄影長度": "Length",
     "開始錄影": "Start recording", "停止並存檔": "Stop and save", "更改結束時間": "Change end time", "頻道": "Channel", "輸入台號或台名": "Channel number or name",
     "日期": "Date", "重複": "Repeat", "預約錄影": "Schedule recording", "已預約": "Scheduled", "已存的錄影": "Saved recordings", "看錄影": "Watch recordings",
-    "頻道不明": "Channel unknown", "目前沒有訊號": "No signal", "目前頻道": "Current channel", "要先開機才能錄，或改用預約": "Turn the box on first, or schedule instead",
+    "頻道不明": "Channel unknown", "目前沒有訊號": "No signal", "目前頻道": "Current channel",
+    "現在沒有訊號，機上盒可能關著，所以不能馬上錄。可以先預約，時間到會自動開機。": "There is no signal, the box may be off, so you can't record right now. Schedule it instead: the box turns on by itself.",
+    "還在播、想從前面錄到播完，用這個。已經播完、只留一段，用「剪片段」。": "For a show that is still on: records from earlier until it ends. Already over and you only want a part? Use Clip.",
     "錄影中，{0} 開始，由 {1} 錄影": "Recording since {0}, started by {1}", "{0}前": "{0} ago", "{0}後": "in {0}", "還沒有可回溯的畫面": "Nothing to go back to yet",
     "共 {0}，約 {1} GB。": "{0} total, about {1} GB. ", "錄影中不能從網頁轉台或關機。": "Nobody can change channel or turn off while recording.",
     "已用 {0}。滿 {1} GB 會自動刪除最舊的，在 Jellyfin 按愛心的會保留。": "{0} used. The oldest are deleted after {1} GB. Favourites in Jellyfin are kept.",
@@ -59,22 +61,22 @@ window.__tvRec = function (box, ctx) {
   const span = m => { m = Math.round(m); const h = Math.floor(m / 60); return [h && h + (EN ? " h" : " 小時"), (m % 60 || !h) && m % 60 + (EN ? " min" : " 分鐘")].filter(Boolean).join(" "); };
   const name = id => `<div class="kr-field"><label for="kr-${id}">${t("名稱")}</label><input class="kr-text" id="kr-${id}" maxlength="60" autocomplete="off" placeholder="${t("留空就用頻道名稱")}"></div>`;
   box.innerHTML = `
-  <div class="kr-tabs" role="tablist">${[["now", "現在錄"], ["clip", "剪片段"], ["plan", "預約"], ["list", "清單"]].map(([k, s]) =>
+  <div class="kr-tabs" role="tablist">${[["rec", "錄影"], ["clip", "剪片段"], ["list", "清單"]].map(([k, s]) =>
     `<button type="button" role="tab" id="kr-tab-${k}" data-tab="${k}" aria-controls="kr-${k}">${t(s)}</button>`).join("")}</div>
-  <form id="kr-now" class="kr-panel" role="tabpanel" aria-labelledby="kr-tab-now" novalidate>
-    <div class="kr-head"><i id="kr-live" hidden></i><b id="kr-name">${t("讀取中")}</b><span class="kr-dim" id="kr-info"></span></div>
+  <div id="kr-rec" class="kr-panel" role="tabpanel" aria-labelledby="kr-tab-rec">
+   <div class="kr-head" id="kr-head"><i id="kr-live" hidden></i><b id="kr-name">${t("讀取中")}</b><span class="kr-dim" id="kr-info"></span></div>
+   <fieldset id="kr-when"><legend>${t("什麼時候開始")}</legend><div class="kr-chips kr-modes">${[["now", "現在"], ["back", "往前補"], ["later", "稍後"]].map(([k, s]) =>
+     `<button type="button" data-mode="${k}">${t(s)}</button>`).join("")}</div><p class="kr-dim" id="kr-why"></p></fieldset>
+   <form id="kr-now" novalidate>
     ${clock("start", "開始時間", 'max="0" step="1"', "", t("現在"), "開始")}
     ${clock("end", "結束時間", 'min="1" max="72" step="1"', t("{0}後", span(5)), "", "結束")}
     <div id="kr-titleRow">${name("title")}</div>
     <div class="kr-foot"><p class="kr-dim" id="kr-sum"></p><p class="kr-msg" id="kr-msg" role="alert"></p>
       <button class="kr-main" id="kr-go" disabled>${t("開始錄影")}</button>
       <div class="kr-actions" id="kr-actions" hidden><button type="button" id="kr-stop">${t("停止並存檔")}</button><button id="kr-change">${t("更改結束時間")}</button></div></div>
-  </form>
-  <form id="kr-clip" class="kr-panel" role="tabpanel" aria-labelledby="kr-tab-clip" novalidate hidden>
-    <p class="kr-dim" id="kr-cNone" hidden>${t("暫存裡還沒有畫面，開機播出後就能剪。")}</p>
-    <p class="kr-msg" id="kr-cMsg" role="alert"></p>
-  </form>
-  <form id="kr-plan" class="kr-panel" role="tabpanel" aria-labelledby="kr-tab-plan" novalidate hidden>
+   </form>
+   <form id="kr-plan" novalidate hidden>
+    <h3 id="kr-next" hidden></h3>
     <div class="kr-field"><label for="kr-ch">${t("頻道")}</label><input class="kr-text" id="kr-ch" autocomplete="off" placeholder="${t("輸入台號或台名")}">
       <div class="kr-chips kr-chs" id="kr-chs" role="group" aria-label="${t("頻道")}"></div></div>
     <fieldset><legend>${t("日期")}</legend><div class="kr-chips" id="kr-days"></div></fieldset>
@@ -84,6 +86,11 @@ window.__tvRec = function (box, ctx) {
     ${name("pTitle")}
     <div class="kr-foot"><p class="kr-dim" id="kr-pSum"></p><p class="kr-msg" id="kr-pMsg" role="alert"></p>
       <div class="kr-actions"><button type="button" id="kr-pDrop" hidden>${t("放棄編輯")}</button><button class="kr-main" id="kr-pGo">${t("預約錄影")}</button></div></div>
+   </form>
+  </div>
+  <form id="kr-clip" class="kr-panel" role="tabpanel" aria-labelledby="kr-tab-clip" novalidate hidden>
+    <p class="kr-dim" id="kr-cNone" hidden>${t("暫存裡還沒有畫面，開機播出後就能剪。")}</p>
+    <p class="kr-msg" id="kr-cMsg" role="alert"></p>
   </form>
   <div id="kr-list" class="kr-panel" role="tabpanel" aria-labelledby="kr-tab-list" hidden>
     <p class="kr-msg" id="kr-lMsg" role="alert"></p>
@@ -94,7 +101,8 @@ window.__tvRec = function (box, ctx) {
 
   const $ = id => box.querySelector("#kr-" + id), MAX_AFTER = 360, MAX_TOTAL = 480;
   let S = null, seen = 0, start = null, end = null, busy = false, offline = false, tab = "", timer;
-  // start／end 是使用者選的時間（Unix 秒）；null 表示還沒動過：從現在開始、錄兩小時
+  let mode = "now", guess = "now", shown = "", job = "";   // 選的開始方式、還沒讀到狀態時先顯示哪一種、畫面上是哪一種、正在錄哪一個
+  // start／end 是使用者選的時間（Unix 秒）；null 表示還沒動過：往前補從最近的整點或半點開始、錄兩小時
   const now = () => S.now + (performance.now() - seen) / 1000;   // 主機的現在；觀看裝置的時鐘與時區可能不對，一律不用
   const two = n => String(n).padStart(2, "0");
   const local = s => new Date((s + S.utc_offset) * 1000);   // 主機的當地時間，只能用 getUTC… 讀
@@ -128,17 +136,43 @@ window.__tvRec = function (box, ctx) {
   function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text === undefined ? "" : text; if (cls) e.className = cls; return e; }
   function item(title, detail) { const li = el("li"), d = el("div", title); d.append(el("div", detail, "kr-dim")); li.append(d); return li; }
 
-  /* ---------- 現在錄 ---------- */
+  /* ---------- 什麼時候開始 ---------- */
+  const view = () => !S ? guess : rec() || !S.signal ? "later" : mode;   // 錄影中、沒有訊號時只能預約；錄影中上面另外有目前這段的狀態
+  function turn() {   // 換成另一種開始方式，或錄影開始、結束時：帶著已經填好的結束時間（名稱在輸入時就同步）
+    const v = view(), r = rec(), id = r ? r.id : "", to = v === "later", begun = id && id !== job;
+    if (job && id !== job) end = null;   // 那是上一段錄影的
+    if (S && !P.id && (v !== shown || begun)) {
+      if (to && !P.used) planNext();
+      if (to && end !== null) { const n = Math.round((end - planStart()) / 60); if (n >= 5 && n <= MAX_AFTER) { P.len = n; P.timed = true; } }
+      else if (!to && shown === "later" && P.timed) { const e = planStart() + P.len * 60; if (e > now() + 60 && e <= latest()) end = e; }
+    }
+    if (begun) { start = end = null; if (mode === "back") mode = "now"; }
+    job = id;
+    if (v === "back" && start === null) start = Math.floor((now() - 60) / 1800) * 1800;
+    if (v === shown && !begun) return;
+    shown = v; $("rec").scrollTop = 0;
+  }
+  function drawWhen() {
+    const r = rec(), later = view() === "later", off = !!S && !r && !S.signal;
+    $("head").hidden = later && !r; $("when").hidden = !!r; $("now").hidden = later && !r; $("plan").hidden = !later; $("rec").classList.toggle("kr-on", !!r);
+    $("when").querySelectorAll("button").forEach(b => {
+      const k = b.dataset.mode; b.setAttribute("aria-pressed", k === view()); b.disabled = off && k !== "later";
+      if (k === "later") put(b, t(P.id ? "編輯預約" : "稍後"));
+    });
+    put($("why"), off ? t("現在沒有訊號，機上盒可能關著，所以不能馬上錄。可以先預約，時間到會自動開機。") : view() === "back" ? t("還在播、想從前面錄到播完，用這個。已經播完、只留一段，用「剪片段」。") : "");
+    $("next").hidden = !r; put($("next"), t(P.id ? "編輯預約" : "預約下一個"));
+  }
+
+  /* ---------- 現在、往前補；錄影中則是這段錄影的狀態 ---------- */
   function drawNow() {
-    const r = rec(), mine = r && (S.admin || r.owner === S.user), at = now(), m = back(), can = !!r || S.signal;
-    $("live").hidden = !r; $("titleRow").hidden = $("startRow").hidden = !!r || !can; $("go").hidden = !!r;
-    $("actions").hidden = !r; $("endRow").hidden = $("sum").hidden = !can;
-    put($("name"), r ? r.title : S.signal ? S.channel || t("頻道不明") : t("目前沒有訊號"));
-    put($("info"), r ? t("錄影中，{0} 開始，由 {1} 錄影", hm(r.start), r.owner) : t(S.signal ? "目前頻道" : "要先開機才能錄，或改用預約"));
+    const r = rec(), mine = r && (S.admin || r.owner === S.user), at = now(), m = back(), past = !r && mode === "back";
+    $("live").hidden = !r; $("titleRow").hidden = $("go").hidden = !!r; $("startRow").hidden = !past; $("actions").hidden = !r;
+    put($("name"), r ? r.title : S.channel || t("頻道不明"));
+    put($("info"), r ? t("錄影中，{0} 開始，由 {1} 錄影", hm(r.start), r.owner) : t("目前頻道"));
     if (start !== null) start = clamp(start, at - m * 60, at);
-    const from = start === null ? at : start, ago = Math.round((at - from) / 60);
+    const from = past && start !== null ? start : at, ago = Math.round((at - from) / 60);
     const to = clamp(end !== null ? end : r ? r.end : snap(at + 7200), at + 60, latest());
-    if (!r) {
+    if (past) {
       if (!$("startText").dataset.dirty) $("startText").value = hm(from);
       put($("startHint"), ago ? t("{0}前", span(ago)) : t("現在"));
       $("start").min = -Math.max(m, 1); $("start").value = -ago; $("start").disabled = !m;
@@ -155,27 +189,31 @@ window.__tvRec = function (box, ctx) {
     put($("endMax"), t("{0}後", span(max * 5)));
     const total = (to - (r ? r.start : from)) / 60;
     put($("sum"), t("共 {0}，約 {1} GB。", span(total), (total * perMin(S.rate)).toFixed(1)) + (r ? "" : t("錄影中不能從網頁轉台或關機。")));
-    $("go").disabled = busy || !S.signal || latest() - at < 60;
+    $("go").disabled = busy || !S.signal || latest() - at < 60 || past && !m;
     $("stop").disabled = $("end").disabled = $("endText").disabled = !!r && !mine || busy;
     $("change").disabled = busy || !mine || end === null || Math.abs(to - r.end) < 30;
   }
 
-  /* ---------- 預約 ---------- */
+  /* ---------- 稍後（預約） ---------- */
   const REPEAT = [["只錄一次", () => []], ["每天", () => [0, 1, 2, 3, 4, 5, 6]], ["週一到週五", () => [0, 1, 2, 3, 4]], ["每週{0}", d => [py(d)]]];
-  const P = { id: "", number: null, day: 0, at: 0, len: 60, repeat: 0 };
+  const P = { id: "", number: null, day: 0, at: 0, len: 60, repeat: 0, used: false, timed: false };   // used：動過表單，預設時間不再跟著變；timed：動過時間
   let cancel = "", cancelTimer;
   const planDate = offset => midnight(now()) + offset * 86400, planStart = () => planDate(P.day) + P.at * 60, weekday = () => local(planDate(P.day)).getUTCDay();
-  function resetPlan() {   // 預設下一個半點
-    const m = Math.ceil(((now() - planDate(0)) / 60 + 5) / 30) * 30;
-    Object.assign(P, { id: "", number: null, day: m >= 1440 ? 1 : 0, at: m % 1440, len: 60, repeat: 0 }); $("ch").value = $("pTitle").value = "";
+  function planNext() {   // 預設下一個半點；錄影中就從錄完之後算
+    const r = rec(), m = Math.ceil((Math.max(now() + 300, r ? r.end : 0) - planDate(0)) / 1800) * 30;
+    P.day = Math.floor(m / 1440); P.at = m % 1440;
+  }
+  function resetPlan() {
+    $("pTitle").value = P.id ? $("title").value : $("title").value = "";   // 編輯完，換回原本填到一半的名稱
+    Object.assign(P, { id: "", number: null, len: 60, repeat: 0, used: false, timed: false }); planNext(); $("ch").value = ""; $("chs").scrollTop = 0; mode = "now";
   }
   function editPlan(x) {   // 把預約填回表單，送出時改掉原本那筆
     const c = S.channels.find(c => c.number === x.number);
     Object.assign(P, { id: x.id, number: c ? x.number : null, day: Math.round((midnight(x.start) - planDate(0)) / 86400), at: Math.floor((x.start - midnight(x.start)) / 60),
-      len: x.minutes, repeat: !x.days.length ? 0 : x.days.length === 7 ? 1 : x.days.length === 5 ? 2 : 3 });
+      used: true, timed: false, len: x.minutes, repeat: !x.days.length ? 0 : x.days.length === 7 ? 1 : x.days.length === 5 ? 2 : 3 });
     $("ch").value = c ? `CH${c.number} ${c.name}` : ""; $("pTitle").value = x.title;
     delete $("pStartText").dataset.dirty; delete $("pEndText").dataset.dirty; put($("pMsg"), "");
-    pick("plan"); $("plan").scrollTop = 0; $("tab-plan").focus({ preventScroll: true });
+    mode = "later"; pick("rec"); $("rec").scrollTop = rec() ? $("plan").offsetTop - $("rec").offsetTop : 0; $("tab-rec").focus({ preventScroll: true });
     const on = $("chs").querySelector('[aria-pressed="true"]'); if (on) $("chs").scrollTop = on.offsetTop - $("chs").offsetTop - 3;
   }
   function chip(text, on, click) { const b = el("button", text); b.type = "button"; b.setAttribute("aria-pressed", on); b.onclick = click; return b; }
@@ -208,7 +246,7 @@ window.__tvRec = function (box, ctx) {
     put($("pStartHint"), at < now() + 120 ? t("已經過了") : day(at)); put($("pEndHint"), t(P.at + P.len >= 1440 ? "隔天，共 {0}" : "共 {0}", span(P.len)));
     put($("pSum"), (ch ? `CH${ch.number} ${ch.name}${and}` : "") + t("約 {0} GB。時間到會自動開機、轉台，正在看的人也會一起換台。", (P.len * perMin(S.rate_day)).toFixed(1)));
     $("pGo").disabled = $("pDrop").disabled = busy; $("pDrop").hidden = !P.id;
-    put($("pGo"), t(P.id ? "儲存變更" : "預約錄影")); put($("tab-plan"), t(P.id ? "編輯預約" : "預約"));
+    put($("pGo"), t(P.id ? "儲存變更" : "預約錄影"));
   }
 
   /* ---------- 清單 ---------- */
@@ -282,16 +320,18 @@ window.__tvRec = function (box, ctx) {
     studio.show();
   }
 
-  function draw() { if (S) { drawNow(); if (studio) studio.draw(); drawPlan(); drawPlans(); drawFiles(); } }
-  const TABS = ["now", "clip", "plan", "list"];
-  function pick(k) {
-    const sheet = box.parentElement, from = S && tab && k !== tab && !matchMedia("(prefers-reduced-motion: reduce)").matches ? sheet.offsetHeight : 0;
-    tab = sheet.dataset.tab = k; if (k !== "clip" && studio) studio.hide();
+  function draw() { turn(); drawWhen(); if (S) { drawNow(); if (studio) studio.draw(); drawPlan(); drawPlans(); drawFiles(); } }
+  const TABS = ["rec", "clip", "list"];
+  function glide(change) {   // 各分頁、各開始方式高度不同，切換時平滑過渡，不要跳動
+    const sheet = box.parentElement, from = S && !matchMedia("(prefers-reduced-motion: reduce)").matches ? sheet.offsetHeight : 0;
+    change();
+    if (from) sheet.animate([{ height: from + "px" }, { height: sheet.offsetHeight + "px" }], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  }
+  function pick(k) { if (tab && k !== tab) glide(() => turnTo(k)); else turnTo(k); if (k === "clip") openClip(); }
+  function turnTo(k) {
+    tab = k; if (k !== "clip" && studio) studio.hide();
     TABS.forEach(x => { $(x).hidden = x !== k; $("tab-" + x).setAttribute("aria-selected", x === k); $("tab-" + x).tabIndex = x === k ? 0 : -1; });
     draw();
-    // 各分頁高度不同，換頁時平滑過渡，不要跳動
-    if (from) sheet.animate([{ height: from + "px" }, { height: sheet.offsetHeight + "px" }], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
-    if (k === "clip") openClip();
   }
 
   /* ---------- 送出 ---------- */
@@ -309,7 +349,7 @@ window.__tvRec = function (box, ctx) {
     busy = true; draw(); let ok = false;
     try {
       take(await call(path, { method: "POST", headers: { "X-TV-Rec": "1", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }));
-      put(out, ""); ok = true; if (id === "msg") { start = end = null; $("title").value = ""; }
+      put(out, ""); ok = true; if (id === "msg") start = end = null; if (path === "start") { $("title").value = ""; if (!P.id) $("pTitle").value = ""; }
     } catch (e) { put(out, e instanceof TypeError ? t("沒有送出，請檢查網路後再試一次") : fromServer(e.message)); }
     busy = false; draw(); ctx.changed(); return ok;
   }
@@ -318,7 +358,7 @@ window.__tvRec = function (box, ctx) {
     try {
       const s = await call("state"); if (busy) return; take(s);
       if (offline) { offline = false; if (studio) studio.say(""); ["msg", "cMsg", "pMsg", "lMsg"].forEach(i => put($(i), "")); } draw();
-    } catch (e) { offline = true; if (studio && studio.open) studio.say(t("連不上錄影服務，會自動重試")); ["msg", "cMsg", "pMsg", "lMsg"].forEach(i => put($(i), t("連不上錄影服務，會自動重試"))); if (!S) put($("name"), t("無法讀取")); }
+    } catch (e) { offline = true; if (studio && studio.open) studio.say(t("連不上錄影服務，會自動重試")); ["msg", "cMsg", "pMsg", "lMsg"].forEach(i => put($(i), i === "pMsg" && !$("now").hidden ? "" : t("連不上錄影服務，會自動重試"))); if (!S) put($("name"), t("無法讀取")); }
   }
 
   box.querySelector(".kr-tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pick(b.dataset.tab); });
@@ -326,10 +366,15 @@ window.__tvRec = function (box, ctx) {
     const step = { ArrowRight: 1, ArrowLeft: TABS.length - 1 }[e.key]; if (!step) return;
     pick(TABS[(TABS.indexOf(tab) + step) % TABS.length]); $("tab-" + tab).focus();
   });
-  $("start").oninput = e => { start = +e.target.value ? now() + e.target.value * 60 : null; put($("msg"), ""); draw(); };
+  $("when").onclick = e => { const b = e.target.closest("[data-mode]"); if (b && b.dataset.mode !== mode) glide(() => { mode = b.dataset.mode; ["msg", "pMsg"].forEach(i => put($(i), "")); draw(); }); };
+  // 預約表單動過就留在這裡，開機或錄完時不要換掉
+  ["input", "click"].forEach(n => $("plan").addEventListener(n, e => { if (S && e.target.closest("input, button")) { mode = "later"; P.used = true; } }, true));
+  $("title").addEventListener("input", () => { if (!P.id) $("pTitle").value = $("title").value; });
+  $("pTitle").addEventListener("input", () => { if (!P.id) $("title").value = $("pTitle").value; });
+  $("start").oninput = e => { start = now() + e.target.value * 60; put($("msg"), ""); draw(); };
   $("end").oninput = e => { end = snap(now() + e.target.value * 300); put($("msg"), ""); draw(); };
-  $("pStart").oninput = e => { P.at = +e.target.value; put($("pMsg"), ""); draw(); };
-  $("pEnd").oninput = e => { P.len = +e.target.value; put($("pMsg"), ""); draw(); };
+  $("pStart").oninput = e => { P.at = +e.target.value; P.timed = true; put($("pMsg"), ""); draw(); };
+  $("pEnd").oninput = e => { P.len = +e.target.value; P.timed = true; put($("pMsg"), ""); draw(); };
   $("ch").onfocus = e => e.target.select();
   $("ch").oninput = e => {
     const q = e.target.value.trim().replace(/^ch\s*/i, ""), hit = S ? S.channels.filter(c => String(c.number) === q || c.name === q) : [];
@@ -346,8 +391,8 @@ window.__tvRec = function (box, ctx) {
   }
   const FIELDS = {   // 欄位：[錯誤顯示在哪, 套用時間並回傳錯誤]
     startText: ["msg", typedNow(false)], endText: ["msg", typedNow(true)],
-    pStartText: ["pMsg", v => { P.at = v[0] * 60 + v[1]; }],
-    pEndText: ["pMsg", v => { const n = (v[0] * 60 + v[1] - P.at + 1440) % 1440; if (!n || n > 360) return t("單次最長 6 小時，結束時間要在開始之後"); P.len = n; }]
+    pStartText: ["pMsg", v => { P.at = v[0] * 60 + v[1]; P.timed = true; }],
+    pEndText: ["pMsg", v => { const n = (v[0] * 60 + v[1] - P.at + 1440) % 1440; if (!n || n > 360) return t("單次最長 6 小時，結束時間要在開始之後"); P.len = n; P.timed = true; }]
   };
   function typed(id) {
     if (!S || !$(id).dataset.dirty) return true;
@@ -360,11 +405,11 @@ window.__tvRec = function (box, ctx) {
   });
   $("now").onsubmit = e => {
     e.preventDefault();
-    if (!S || !typed("endText") || !rec() && !typed("startText")) return;
+    if (!S || !typed("endText") || view() === "back" && !typed("startText")) return;
     const at = now(), r = rec(), to = clamp(end !== null ? end : r ? r.end : snap(at + 7200), at + 60, latest());
-    const length = clamp(Math.round((to - at) / 60), 1, MAX_AFTER);
+    const length = clamp(Math.min(Math.round((to - at) / 60), Math.floor((latest() - at) / 60)), 1, MAX_AFTER);   // 進位後不能蓋到下一個預約
     if (r) return post("end", { length });
-    if (S.signal) post("start", { title: $("title").value, before: start === null ? 0 : Math.round((at - start) / 60), length });
+    if (S.signal) post("start", { title: $("title").value, before: mode !== "back" || start === null ? 0 : Math.round((at - start) / 60), length });
   };
   $("stop").onclick = () => post("stop");
   $("plan").onsubmit = async e => {
@@ -381,9 +426,9 @@ window.__tvRec = function (box, ctx) {
   document.addEventListener("visibilitychange", () => { if (timer) poll(); });
 
   if (ctx.library) $("watch").href = ctx.library; else $("watch").hidden = true;
-  pick("now");
+  pick("rec");
   return {
-    show(online) { if (!S && !online) pick("plan"); clearInterval(timer); poll(); timer = setInterval(poll, 5000); },
-    hide() { clearInterval(timer); timer = 0; if (studio) studio.hide(); if (tab === "clip") pick("now"); }
+    show(online) { if (!S) { guess = online ? "now" : "later"; draw(); } else if (!P.used) { planNext(); draw(); } clearInterval(timer); poll(); timer = setInterval(poll, 5000); },
+    hide() { clearInterval(timer); timer = 0; if (studio) studio.hide(); if (tab === "clip") pick("rec"); }
   };
 };

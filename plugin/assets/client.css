@@ -254,7 +254,7 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kt-recbox { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 16px; line-height: 1.5; }
 #tv-remote .kr-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 4px 0; scrollbar-width: thin; scrollbar-color: #666 transparent; }
 #tv-remote .kr-dim { color: var(--kt-dim); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
-#tv-remote .kr-tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 28px; background: #000; }
+#tv-remote .kr-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 28px; background: #000; }
 #tv-remote .kr-tabs button { min-height: 44px; line-height: 1.2; border-radius: 24px; color: var(--kt-dim); }
 #tv-remote .kr-tabs button:hover { color: #fff; }
 #tv-remote .kr-tabs button[aria-selected="true"] { background: #fff; color: #000; font-weight: 700; }
@@ -272,7 +272,13 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kr-text::placeholder { color: var(--kt-dim); opacity: 1; }
 #tv-remote .kr-panel ::selection { background: #fff; color: #000; }
 #tv-remote .kr-field, #tv-remote .kr-panel fieldset { border: 0; margin: 20px 0 0; padding: 0; }
-#tv-remote .kr-panel > .kr-field:first-child { margin-top: 0; }
+#tv-remote .kr-head[hidden] + fieldset { margin-top: 0; }
+#tv-remote .kr-panel .kr-modes { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
+#tv-remote .kr-panel .kr-modes.kr-chips button { padding: 0 6px; }
+#tv-remote #kr-why { margin-top: 8px; }
+#tv-remote #kr-why:empty { display: none; }
+#tv-remote #kr-next { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--kt-key); font-size: 18px; }
+#tv-remote .kr-on .kr-foot { position: static; }   /* 錄影中有兩塊按鈕，都不固定，先看到目前這段 */
 #tv-remote .kr-ends { grid-column: 1 / -1; display: flex; justify-content: space-between; }
 #tv-remote :is(.kr-panel, .kc-vol) input[type="range"] { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; --a: 0%; --b: 100%; }
 #tv-remote :is(.kr-panel, .kc-vol) input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5c5c5c var(--a), #fff var(--a) var(--b), #5c5c5c var(--b)); }
@@ -321,7 +327,8 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kc ::selection { background: #fff; color: #000; }
 @keyframes kc-in { from { opacity: 0; translate: 0 24px; } }
 #tv-remote .kc-head { grid-area: head; position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; height: 48px; background: var(--kt-sheet); }
-#tv-remote .kc-head h2 { font-size: 18px; font-weight: 700; }
+#tv-remote .kc-head h2 { flex: none; font-size: 18px; font-weight: 700; }
+#tv-remote .kc-head p { flex: 1; margin: 0 8px 0 14px; font-size: 13px; line-height: 1.35; text-wrap: pretty; }
 #tv-remote .kc button { min-height: 44px; padding: 0 12px; border-radius: 22px; background: var(--kt-key); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #tv-remote .kc button:hover:not(:disabled) { background: var(--kt-key-hover); }
 #tv-remote .kc button[aria-pressed="true"], #tv-remote .kc button[aria-pressed="true"]:hover:not(:disabled) { background: #fff; color: #000; font-weight: 700; }
