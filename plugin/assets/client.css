@@ -129,9 +129,8 @@ html.kt-kb #tv-remote .kt-sheet { bottom: var(--kt-kb); max-height: calc(var(--k
 #tv-remote .kt-keys button { height: 54px; display: grid; place-items: center; border-radius: 99px; background: var(--kt-key); font-size: 20px; font-weight: 700; }
 #tv-remote .kt-keys button:last-child { grid-column: span 2; }
 #tv-remote .kt-pad { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px; margin: 0 -3px; scrollbar-width: thin; }
-#tv-remote .kt-more > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+#tv-remote .kt-more > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 8px; }
 #tv-remote .kt-more > div:first-child { margin-top: 16px; }
-#tv-remote .kt-more > div:last-child { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
 #tv-remote .kt-more button { height: 48px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 99px; background: var(--kt-key); font-size: 16px; font-weight: 700; }
 #tv-remote .kt-more > div:last-child svg { width: 18px; height: 18px; }
 #tv-remote .kt-more button:hover:not(:disabled) { background: var(--kt-key-hover); }

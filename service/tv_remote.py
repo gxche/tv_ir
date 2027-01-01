@@ -13,10 +13,11 @@ LINKS = {k: os.environ.get(v, "") for k, v in (("login", "LOGIN_URL"), ("logout"
                                                ("keepalive", "KEEPALIVE_URL"))}
 # up / down 是頻道 +/-；nav_up / nav_down 是選單的上下鍵
 KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789",
-        "left", "right", "back", "info", "guide", "audio", "fav1", "fav2", "fav3", "fav4", "fav5",
-        "scan", "eco", "picture", "vol_up", "vol_down", "mute"]   # 這一行外掛只讓後台使用，原因見 README
+        "back", "info", "guide", "audio", "fav1", "fav2", "fav3", "fav4", "fav5",
+        "scan", "eco", "picture", "left", "right", "vol_up", "vol_down", "mute"]   # 這一行外掛只讓後台使用，原因見 README
 STAY = {"power", "left", "right", "info", "guide", "audio"}   # 不會換頻道的按鍵；其他的按了就不知道是哪一台
-SAME_OK = ({"up", "nav_up"}, {"down", "nav_down"})   # 有些遙控器這兩組是同一個訊號
+SHARED = {"vol_up": "right", "vol_down": "left"}   # 沒開選單時左右就是調音量；沒有單獨學過音量就用左右的碼
+SAME_OK = ({"up", "nav_up"}, {"down", "nav_down"}, *({k, v} for k, v in SHARED.items()))   # 有些遙控器這幾組是同一個訊號
 DIGITS = 3         # 機上盒面板顯示三位數，補零後不必等輸入逾時
 KEY_GAP = 0.35     # 連續按鍵的間隔秒數
 LIST_CLOSE = 1.5   # 關閉頻道列表後，等機上盒能接受數字鍵的秒數
@@ -107,15 +108,20 @@ def talk(line, timeouts):
         raise Oops(503, "紅外線發射器沒有回應，請檢查 USB 線")
 
 
+def code_of(key):
+    """按鍵碼，沒學過是 None。"""
+    return codes.get(key, codes.get(SHARED.get(key)))
+
+
 def press(key):
-    raw = codes[key]
+    raw = code_of(key)
     reply = next(talk(f"SEND:0:0x0:0x0:32:0x{raw:08X}:0", [2]))
     if reply != "SENT":
         raise Oops(503, "紅外線發射失敗")
 
 
 def need(*keys):
-    if any(k not in codes for k in keys):
+    if any(code_of(k) is None for k in keys):
         raise Oops(409, "這個按鍵還沒學習，請到後台設定")
 
 
@@ -261,7 +267,8 @@ def set_channels(rows):
 
 
 def state():
-    return {"learned": [k for k in KEYS if k in codes], "keys": KEYS, "channels": channels,
+    return {"learned": [k for k in KEYS if code_of(k) is not None], "keys": KEYS, "channels": channels,
+            "shared": {k: v for k, v in SHARED.items() if code_of(k) == codes.get(v)},   # 學了後者就不用再學前者
             "current": current, "observed": observed, "learning": learning,
             "recording": recording(), "upcoming": upcoming, "links": LINKS}
 

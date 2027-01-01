@@ -43,12 +43,13 @@ const NAMES = { power: "電源", up: "頻道 ︿", down: "頻道 ﹀", ok: "OK",
 const label = (k) => NAMES[k] || (k.startsWith("fav") ? "喜愛" + k.slice(3) : "數字 " + k);
 // 測試前要再按一次的按鍵，說明會發生什麼事
 const CAREFUL = { power: "會開機或關機，所有人的直播會中斷", scan: "機上盒可能會重新掃描頻道", eco: "機上盒可能會關機或進入省電",
-  picture: "可能會改變所有人看到的畫面比例", vol_up: "直播和錄影的音量可能會改變", vol_down: "直播和錄影的音量可能會改變", mute: "直播和錄影可能會沒有聲音" };
+  picture: "可能會改變所有人看到的畫面比例", left: "沒開選單時可能會改變所有人聽到的音量", right: "沒開選單時可能會改變所有人聽到的音量",
+  vol_up: "可能會改變所有人聽到的音量", vol_down: "可能會改變所有人聽到的音量", mute: "直播和錄影可能會沒有聲音" };
 const TV = ["mute", "vol_up", "vol_down"];   // 遙控器上通常留給電視用，沒設定就不會發射
 const GROUPS = [
-  ["基本按鍵", "數字鍵 0 到 9 都學過才能直接選台。", (k) => !CAREFUL[k] && !/^(left|right|back|info|guide|audio|fav)/.test(k) || k === "power"],
-  ["觀看頁的其他按鍵", "學過的才會出現在觀看頁的「按鍵」。", (k) => /^(left|right|back|info|guide|audio|fav)/.test(k)],
-  ["只能在這裡用的按鍵", "這些不會放到觀看頁，免得有人按到：掃描會重新掃描頻道，省電可能關機，畫面會改變所有人看到的比例，音量和靜音會讓直播和錄影的聲音變小或消失。", (k) => CAREFUL[k] && k !== "power"],
+  ["基本按鍵", "數字鍵 0 到 9 都學過才能直接選台。", (k) => !CAREFUL[k] && !/^(back|info|guide|audio|fav)/.test(k) || k === "power"],
+  ["觀看頁的其他按鍵", "學過的才會出現在觀看頁的「按鍵」。", (k) => /^(back|info|guide|audio|fav)/.test(k)],
+  ["只能在這裡用的按鍵", "這些不會放到觀看頁，免得有人按到：掃描會重新掃描頻道，省電可能關機，畫面會改變所有人看到的比例，左、右和音量可能改變所有人聽到的音量，靜音會讓直播和錄影沒有聲音。", (k) => CAREFUL[k] && k !== "power"],
 ];
 const PAUSE = 12;   // 連續這麼多次沒訊號（每次約 5 秒）就暫停，不要一直占用遙控器
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -69,7 +70,11 @@ function beep(good) {   // 眼睛在看遙控器，用聲音告訴結果
     o.connect(g).connect(audio.destination); o.start(at); o.stop(at + (good ? .12 : .3));
   } catch (e) { /* 沒有喇叭也能學 */ }
 }
-const todo = () => state.keys.filter((k) => !state.learned.includes(k));
+const todo = () => state.keys.filter((k) => !state.learned.includes(k) && !state.shared[k]);   // 共用訊號的學了另一個就好
+function twin(k) {   // 和左右共用訊號的音量鍵：說明給人看
+  const other = state.shared[k] || Object.keys(state.shared).find((x) => state.shared[x] === k && state.learned.includes(x));
+  return !other ? "" : state.learned.includes(k) ? "和「" + label(other) + "」是同一個訊號" : "學會「" + label(other) + "」就會一起學會";
+}
 function make(tag, text, cls) { const x = document.createElement(tag); x.textContent = text; if (cls) x.className = cls; return x; }
 function test(k) {
   clearTimeout(sureTimer);
@@ -83,7 +88,7 @@ function test(k) {
 }
 function card(k) {
   const row = make("div", "", "key" + (k === active ? " on" : "")), left = make("div", ""), btns = make("div", ""), done = state.learned.includes(k);
-  left.append(make("b", label(k)), make("br", ""), make("span", k === active ? "等待訊號" : (done ? "已學習" : "未學習") + (notes[k] ? "，" + notes[k] : "")));
+  left.append(make("b", label(k)), make("br", ""), make("span", k === active ? "等待訊號" : (done ? "已學習" : "未學習") + [notes[k], twin(k)].filter(Boolean).map((x) => "，" + x).join("")));
   const add = (text, fn) => { const x = make("button", text, "secondary"); x.type = "button"; x.disabled = !!active; x.dataset.k = k + text; x.onclick = fn; x.setAttribute("aria-label", text + "「" + label(k) + "」"); btns.append(x); };
   if (done) { add(sure === k ? "確定" : "測試", () => test(k)); add("重學", () => learn([k])); } else add("學習", () => learn([k]));
   row.append(left, btns);

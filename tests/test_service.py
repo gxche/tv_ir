@@ -178,6 +178,34 @@ class Service(unittest.TestCase):
         self.assertEqual(self.learn("mute", code(nec(3, addr=4)))["reason"], "other_device")   # 標準 NEC，但不是機上盒的
         self.assertEqual(t.codes["mute"], nec(3, addr=4))
 
+    def test_volume_shares_the_arrow_codes(self):
+        for k in ("left", "right", "vol_up", "vol_down"):
+            del t.codes[k]
+        s = t.state()
+        self.assertEqual(s["shared"], {"vol_up": "right", "vol_down": "left"})   # 都沒學：學左右就好
+        self.assertFalse({"vol_up", "vol_down"} & set(s["learned"]))
+        with self.assertRaises(t.Oops):
+            t.do_key("vol_up")
+        self.learn("left", code(nec(220)))
+        self.learn("right", code(nec(221)))
+        s = t.state()
+        self.assertLessEqual({"vol_up", "vol_down"}, set(s["learned"]))
+        self.assertNotIn("vol_up", t.codes)   # 沿用左右的，重學左右也會跟著變
+        t.do_key("vol_up")
+        t.do_key("vol_down")
+        self.assertEqual(sent, [nec(221), nec(220)])
+        self.assertEqual(self.learn("vol_up", code(nec(221)))["status"], "ok")   # 再按一次也可以
+        self.assertEqual(self.learn("right", code(nec(221)))["status"], "ok")
+        # 其他重複照舊擋下
+        for key, raw in (("vol_up", nec(220)), ("vol_down", nec(221)), ("right", nec(220)), ("info", nec(221)), ("vol_down", t.codes["ok"])):
+            self.assertEqual(self.learn(key, code(raw))["reason"], "duplicate", key)
+        # 音量是自己的訊號時就用自己的
+        self.assertEqual(self.learn("vol_up", code(nec(222)))["status"], "ok")
+        self.assertEqual(t.state()["shared"], {"vol_down": "left"})
+        sent.clear()
+        t.do_key("vol_up")
+        self.assertEqual(sent, [nec(222)])
+
     def test_skip_and_stop_take_over_the_running_listen(self):
         post = self.serve()
         for k in ("scan", "eco"):

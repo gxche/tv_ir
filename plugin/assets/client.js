@@ -10,7 +10,7 @@
     "頻道": "Channels", "按鍵": "Keypad", "聊天": "Chat", "關機": "Turn off", "確定關機": "Confirm", "關閉": "Close",
     "全部頻道": "All channels", "遙控器按鍵": "Remote control keys", "上鍵": "Up", "下鍵": "Down",
     "OK，開啟電視上的頻道列表或確定": "OK, opens the channel list on the TV or confirms", "清除": "Clear", "選台": "Go",
-    "左": "Left", "右": "Right", "返回": "Back", "資訊": "Info", "節目表": "Guide", "聲音": "Audio", "喜愛 {0}": "Favorite {0}", "更多按鍵": "More keys",
+    "返回": "Back", "資訊": "Info", "節目表": "Guide", "聲音": "Audio", "喜愛 {0}": "Favorite {0}", "更多按鍵": "More keys",
     "聊天，{0} 則新訊息": "Chat, new messages: {0}",
     "開機中，約半分鐘後開播": "Starting up, live in about 30 seconds",
     "目前沒有訊號，機上盒可能關著": "No signal. The set-top box may be off", "目前沒有訊號": "No signal",
@@ -51,7 +51,7 @@
   var user, recorder = null;   // user：登入的帳號；"" 是訪客，undefined 是還不知道
 
   var icon = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
-  var UP = icon("M5 15l7-7 7 7"), DOWN = icon("M5 9l7 7 7-7"), LEFT = icon("M15 5l-7 7 7 7"), RIGHT = icon("M9 5l7 7-7 7"),
+  var UP = icon("M5 15l7-7 7 7"), DOWN = icon("M5 9l7 7 7-7"),
       HEART = icon("M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z");
 
   var root = document.createElement("div");
@@ -101,8 +101,8 @@
     $(".kt-keys").appendChild(b);
   });
 
-  // 學過才顯示（見 render）。掃描、省電、畫面、音量、靜音刻意不放，外掛也不接受，原因見 plugin.js
-  [["left", LEFT, "左"], ["back", "返回"], ["right", RIGHT, "右"], ["info", "資訊"], ["guide", "節目表"], ["audio", "聲音"],
+  // 學過才顯示（見 render）。掃描、省電、畫面、左右與音量（同一個訊號）、靜音刻意不放，外掛也不接受，原因見 plugin.js
+  [["back", "返回"], ["info", "資訊"], ["guide", "節目表"], ["audio", "聲音"],
    ["fav1", HEART + 1, "喜愛 {0}", 1], ["fav2", HEART + 2, "喜愛 {0}", 2], ["fav3", HEART + 3, "喜愛 {0}", 3], ["fav4", HEART + 4, "喜愛 {0}", 4], ["fav5", HEART + 5, "喜愛 {0}", 5]].forEach(function (k) {
     var b = document.createElement("button");
     b.type = "button"; b.dataset.key = k[0]; b.hidden = true;

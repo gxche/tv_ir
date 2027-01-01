@@ -9,13 +9,13 @@ Module._load = (name, ...rest) => name === "@owncast/plugin-sdk"
 const plugin = require(path.join(__dirname, "../plugin/plugin.js"));
 const call = (p, headers = { "X-TV-Remote": "1" }, method = "POST") => { sent = []; const r = plugin.onHttpRequest({ method, path: p, headers }); return [r.status, ...sent.map((s) => s[0])]; };
 
-const SAFE = ["left", "right", "back", "info", "guide", "audio", "fav1", "fav5"], ADMIN_ONLY = ["scan", "eco", "picture", "vol_up", "vol_down", "mute"];
+const SAFE = ["back", "info", "guide", "audio", "fav1", "fav5"], ADMIN_ONLY = ["left", "right", "scan", "eco", "picture", "vol_up", "vol_down", "mute"];
 
 test("viewers get the safe keys only", () => {
   for (const k of SAFE) assert.deepEqual(call("/api/key/" + k), [200, "/key/" + k]);
   for (const k of [...ADMIN_ONLY, "fav6", "5", "up/../scan"]) assert.deepEqual(call("/api/key/" + k), [404], k);
   assert.deepEqual(call("/api/tune/12"), [200, "/tune/12"]);
-  assert.deepEqual(call("/api/learn/left"), [404]);
+  assert.deepEqual(call("/api/learn/back"), [404]);
 });
 test("the settings page can learn and test every key, and stop", () => {
   for (const k of [...SAFE, ...ADMIN_ONLY, "5"]) for (const a of ["key", "learn"]) assert.deepEqual(call(`/admin/api/${a}/${k}`), [200, `/${a}/${k}`]);
@@ -28,4 +28,4 @@ test("the recorder's report cannot be sent from outside", () => {
   call("/api/tune/5", h);
   assert.ok(!Object.keys(sent[0][1]).some((k) => /recorder/i.test(k)));   // 標頭不轉送，鎖定才有用
 });
-test("requests from other sites are refused", () => assert.deepEqual(call("/api/key/left", {}), [403]));
+test("requests from other sites are refused", () => assert.deepEqual(call("/api/key/back", {}), [403]));
