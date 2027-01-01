@@ -21,7 +21,7 @@
     "下一台": "Next channel", "上一台": "Previous channel", "下一台：{0}": "Next channel: {0}", "上一台：{0}": "Previous channel: {0}",
     "輸入台號": "Enter a channel number", "指令沒有送出，請再試一次": "The command was not sent. Please try again",
     "所有人的直播都會中斷，再按一次關機": "This stops the stream for everyone. Press again to turn off",
-    "已送出關機，直播稍後結束": "Turning off, the stream will end shortly",
+    "正在關機": "Turning off", "約十幾秒後完成": "This takes 10 to 15 seconds", "沒有關掉，請再試一次": "It did not turn off. Please try again",
     "聊天室目前隱藏，按 C 鍵打開": "Chat is hidden. Press C to show it",
     "登入": "Sign in", "登出": "Sign out", "帳號": "Account", "看錄影": "Watch recordings", "錄影與預約": "Recordings and schedule",
     "登入後可以轉台、錄影和聊天": "Sign in to change channel, record and chat", "登入後可以開機": "Sign in to turn on the TV",
@@ -67,7 +67,7 @@
       '<div class="kt-guest"><p>' + t("登入後可以轉台、錄影和聊天") + '</p><a target="_self" class="kt-login">' + t("登入") + '</a></div>' +
       '<p class="kt-msg" role="status"></p>' +
     '</section>' +
-    '<section class="kt-off"><h2>' + t("休息中") + '</h2><p></p><button type="button" class="kt-boot">' + t("開機") + '</button>' +
+    '<section class="kt-off"><h2></h2><p role="status"></p><button type="button" class="kt-boot">' + t("開機") + '</button>' +
       '<button type="button" class="kt-plan" data-open="rec" aria-expanded="false" hidden>' + t("錄影與預約") + '</button>' +
       '<a target="_self" class="kt-login kt-boot">' + t("登入") + '</a></section>' +
     '<nav class="kt-rail" aria-label="' + t("遙控器") + '">' +
@@ -119,7 +119,7 @@
     var list = state ? state.channels : [], i = list.indexOf(find(state && state.current));
     return i < 0 || list.length < 2 ? null : list[(i + (dir === "up" ? 1 : -1) + list.length) % list.length];
   }
-  function canStep(dir) { return allowed() && !busy && !!online && !locked() && (has(dir) || (canTune() && !!neighbour(dir))); }
+  function canStep(dir) { return allowed() && !busy && airing() && !locked() && (has(dir) || (canTune() && !!neighbour(dir))); }
 
   function text(el, s) { if (el.textContent !== s) el.textContent = s; }   // 沒變就不動，避免螢幕閱讀器重念
 
@@ -130,7 +130,9 @@
     if (s) msgTimer = setTimeout(function () { say(""); }, ms || 8000);
   }
   function offText() {
+    if (stopping) return t("約十幾秒後完成");
     if (state && !allowed()) return t("登入後可以開機");
+    if (online) return t("目前沒有訊號");   // 看到彩條，伺服器還沒確認離線
     return Date.now() < bootUntil ? t("開機中，約半分鐘後開播") : t(has("power") ? "目前沒有訊號，機上盒可能關著" : "目前沒有訊號");
   }
   function waiting() {   // 換台後到畫面跟上之前
@@ -145,22 +147,27 @@
   function render() {
     text($(".kt-site"), site);
     if (document.title !== site) document.title = site;
-    var off = online === false && !draining;
-    if (off !== html.classList.contains("kt-offline")) { html.classList.toggle("kt-offline", off); wake(); }   // 控制可能正收起，不叫醒的話「開機」第一下會點不到
+    var off = !!stopping || (online === false ? !draining : bars && Date.now() - barsAt > 3000);   // 彩條可能只是訊號閃一下，先蓋黑（kt-dark），久了才換頁
+    text($(".kt-off h2"), t(stopping ? "正在關機" : "休息中"));
+    if (off !== html.classList.contains("kt-offline")) {
+      html.classList.toggle("kt-offline", off);
+      if (off) leaveVideo();
+      wake();   // 控制可能正收起，不叫醒的話「開機」第一下會點不到
+    }
     if (!state) return;
     var ok = allowed(), acct = ok && !!user;
     html.classList.toggle("kt-in", ok); html.classList.toggle("kt-out", !ok);
     root.querySelectorAll(".kt-login").forEach(function (a) { a.href = link("login"); });
     me.hidden = !acct; text(me.lastChild, user || ""); me.setAttribute("aria-label", t("帳號") + " " + (user || ""));
     [["library", ".kt-library"], ["logout", ".kt-logout"]].forEach(function (x) { $(x[1]).hidden = !link(x[0]); $(x[1]).href = link(x[0]); });
-    if (sheet && (!ok || !online && (sheet === "list" || sheet === "pad"))) open("");
+    if (sheet && (!ok || !airing() && (sheet === "list" || sheet === "pad"))) open("");
     var n = state.current, ch = find(n);
     var clock = function (at, offset) {   // 錄影服務有給時區就用它的，不看觀看裝置的
       var o = typeof offset === "number", d = new Date((at + (o ? offset : 0)) * 1000);
       return [o ? d.getUTCHours() : d.getHours(), o ? d.getUTCMinutes() : d.getMinutes()].map(function (n) { return String(n).padStart(2, "0"); }).join(":");
     };
     var until = locked() && clock(state.recording.end, state.recording.utc_offset), next = state.upcoming && state.upcoming.number !== n && t("{0} 將自動轉台錄影", clock(state.upcoming.start, state.upcoming.utc_offset));
-    text($(".kt-viewers"), [until && "● " + t("錄影中，到 {0}", until), next, online && viewers && t("{0} 人在看", viewers)].filter(Boolean).join("　"));
+    text($(".kt-viewers"), [until && "● " + t("錄影中，到 {0}", until), next, airing() && viewers && t("{0} 人在看", viewers)].filter(Boolean).join("　"));
     rec.hidden = $(".kt-plan").hidden = !link("rec");
     text(rec.lastChild, t(locked() ? "錄影中" : "錄影"));
     text($(".kt-num"), n ? String(n) : "");
@@ -182,18 +189,18 @@
     }
     list.querySelectorAll("button").forEach(function (b) {
       b.setAttribute("aria-pressed", String(+b.dataset.tune === n));
-      b.disabled = busy || !online || !canTune();
+      b.disabled = busy || !airing() || !canTune();
     });
-    root.querySelectorAll("[data-key]").forEach(function (b) { b.disabled = busy || !online || locked() || !has(b.dataset.key); });
+    root.querySelectorAll("[data-key]").forEach(function (b) { b.disabled = busy || !airing() || locked() || !has(b.dataset.key); });
     root.querySelectorAll(".kt-more button").forEach(function (b) { b.hidden = !has(b.dataset.key); });
     $(".kt-more").hidden = !$(".kt-more button:not([hidden])");
-    root.querySelectorAll("[data-pad]").forEach(function (b) { b.disabled = !online || !canTune(); });
+    root.querySelectorAll("[data-pad]").forEach(function (b) { b.disabled = !airing() || !canTune(); });
     var hit = typed && find(+typed);
     text($(".kt-typed"), typed ? typed + (hit ? "  " + hit.name : "") : t("輸入台號"));
     root.querySelectorAll("[data-open]").forEach(function (b) {
-      b.disabled = !online && /list|pad/.test(b.dataset.open); b.setAttribute("aria-expanded", String(sheet === b.dataset.open));
+      b.disabled = !airing() && /list|pad/.test(b.dataset.open); b.setAttribute("aria-expanded", String(sheet === b.dataset.open));
     });
-    power.disabled = busy || !online || locked() || !has("power");   // 緩衝還在播時機上盒已經關了，再按會變成開機
+    power.disabled = busy || !airing() || locked() || !has("power") || Date.now() - darkAt < OFF_LIMIT;   // 緩衝還在播時機上盒已經關了，再按會變成開機
     power.classList.toggle("confirm", confirming);
     text(power.lastChild, t(confirming ? "確定關機" : "關機"));
     var mark = chatBtn.lastChild;
@@ -201,28 +208,29 @@
     text(mark, unread > 99 ? "99+" : String(unread));
     if (unread) chatBtn.setAttribute("aria-label", t("聊天，{0} 則新訊息", unread)); else chatBtn.removeAttribute("aria-label");
     boot.hidden = !ok || !has("power");
-    boot.disabled = busy || locked() || Date.now() < bootUntil;
+    boot.disabled = busy || locked() || Date.now() < bootUntil || !!stopping || online && Date.now() - barsAt < OFF_LIMIT * 3;   // 伺服器確認離線前不能按
     if (!msg.textContent) text($(".kt-off p"), offText());
   }
 
   /* ---------- 即時畫面（live.js）：操作時蓋在直播上面，沒設定 LIVE_URL 就什麼都不做 ---------- */
   var live = window.__tvLive({
     t: t, url: function () { return link("live"); },
-    can: function () { return allowed() && !!online && !draining && !locked() && !document.hidden && !root.querySelector("dialog[open]"); },
+    can: function () { return allowed() && airing() && !draining && !locked() && !document.hidden && !root.querySelector("dialog[open]"); },
+    dark: function () { darkAt = Date.now(); render(); },
     changed: function (on) { if (on && msg.textContent && !msg.classList.contains("bad")) say(""); }   // 「約十幾秒後跟上」已經不成立
   });
 
   /* ---------- 指令 ---------- */
-  function call(path, done) {
+  function call(path, done, fail) {   // fail：只有關機給，這時也不打開即時畫面
     if (busy) return;
-    live.touch(0);
+    if (!fail) live.touch(0);
     busy = true; render();
     fetch(API + path, { method: "POST", headers: { "X-TV-Remote": "1" } })
       .then(function (r) {
         if (r.status === 401) { user = ""; askSso = true; throw new Error("登入已過期，請重新登入"); }
-        return r.json().catch(function () { throw new Error(); }).then(function (d) { if (!r.ok) throw new Error(d.error); state = d; live.touch(/tune|up|down/.test(path) ? 4000 : 2000); done(); });
+        return r.json().catch(function () { throw new Error(); }).then(function (d) { if (!r.ok) throw new Error(d.error); state = d; if (!fail) live.touch(/tune|up|down/.test(path) ? 4000 : 2000); done(); });
       })
-      .catch(function (e) { say(t(e.message || "指令沒有送出，請再試一次"), true); wake(); })
+      .catch(function (e) { if (fail) fail(); say(t(e.name !== "TypeError" && e.message || "指令沒有送出，請再試一次"), true); wake(); })   // TypeError：連不上，訊息是瀏覽器的英文
       .then(function () { busy = false; render(); });
   }
   function tune(n) { open(""); call("/tune/" + n, waiting); }
@@ -257,8 +265,70 @@
       return render();
     }
     confirming = false;
-    call("/key/power", function () { say(t("已送出關機，直播稍後結束")); });
+    if (busy) return render();
+    var save = function () { if (stopping) localStorage.setItem(OFF_KEY, JSON.stringify(stopping)); };
+    leaveLive({ at: Date.now(), conn: connected });
+    save();   // 送出前就記下，這時重新整理也接得上
+    call("/key/power", function () { if (stopping) { stopping.at = Date.now(); save(); } }, function () {
+      localStorage.removeItem(OFF_KEY);
+      if (stopping) backToLive();
+    });
   }
+
+  /* ---------- 關機：確認後馬上換成離線頁，直播留在底下靜音播，沒關成就能立刻回來 ---------- */
+  // 期限的根據：機上盒反應 1～3 秒；tv_stream.py 每 2 秒取樣、連續 5 次彩條才停，最多 10 秒；停止推流最多 5 秒；這裡每秒問一次
+  var OFF_LIMIT = 20000, OFF_KEY = "tv-remote:stopping";   // 記在這台裝置：重新整理、其他分頁都接得上。"" 是已經有結果，沒有這一項是沒送出去
+  var stopping = savedStop(localStorage.getItem(OFF_KEY)), connected = null, hushed = false, resume = false;   // connected：這次開播的時間；hushed：聲音是這裡關的；resume：關機前正在播
+  var bars = false, barsAt = 0, darkAt = 0, eyed = null;   // 主要直播正在播彩條、從何時開始；即時畫面看到彩條的時間；正在逐格看的影片
+  function savedStop(s) {
+    try { var o = JSON.parse(s || "null"); return o && Math.abs(Date.now() - o.at) < OFF_LIMIT ? o : null; } catch (e) { return null; }
+  }
+  function airing() { return !!online && !stopping && !bars; }   // 有節目可以操作
+  function video() { return document.querySelector("#player video"); }
+  function hush() { if (stopping) hushed = window.__tvMuteLive(true) || hushed; }
+  function leaveVideo() {   // 離開全螢幕與子母畫面，不然看不到離線頁
+    var v = video();
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    if (document.pictureInPictureElement) document.exitPictureInPicture().catch(function () {});
+    if (v && v.webkitDisplayingFullscreen) v.webkitExitFullscreen();   // iPhone
+  }
+  function leaveLive(s) {
+    var v = video();
+    stopping = s; playUntil = 0; resume = !!v && !v.paused;
+    live.stop(); hush();
+    say(""); render();
+  }
+  function backToLive(why) {
+    var v = video(), go = !!v && (resume || !v.paused);
+    stopping = null; resume = false;
+    if (hushed) window.__tvMuteLive(false);
+    hushed = false;
+    if (go) setTimeout(function () {   // 藏著時可能被瀏覽器暫停；有些瀏覽器不准自動開聲音，startPlaying 會改成靜音播
+      var box = document.querySelector("#player .video-js");
+      if (box && box.player && v.paused && !starting) startPlaying(box.player);
+    }, 100);
+    waitUntil = Date.now() + 8000;   // 橫式的控制先不要收起，才看得到原因
+    render();
+    if (why) say(t(why), true);
+  }
+  function settle() {   // 每次問到伺服器狀態時看關機有沒有結果
+    if (!stopping) return;
+    var v = video(), age = Date.now() - stopping.at, dark = !!v && isBars(v);
+    if (online && !(stopping.conn && connected !== stopping.conn)) {   // conn 變了：已經關掉又開了
+      if (age < OFF_LIMIT || dark && age < OFF_LIMIT * 3) return;
+      localStorage.setItem(OFF_KEY, "");
+      return backToLive(dark ? "" : "沒有關掉，請再試一次");
+    }
+    localStorage.setItem(OFF_KEY, "");
+    if (!online) { resume = false; if (v) v.pause(); }   // 剩下的緩衝不播；停下來 Owncast 才會收掉播放器
+    backToLive();
+  }
+  addEventListener("storage", function (e) {   // 同一台裝置的其他分頁
+    if (e.key !== OFF_KEY) return;
+    var s = savedStop(e.newValue);
+    if (s) { if (stopping) stopping = s; else leaveLive(s); }
+    else if (e.newValue === null && stopping) backToLive();
+  });
 
   /* ---------- 抽屜與聊天 ---------- */
   function open(name) {
@@ -280,7 +350,7 @@
     if (name === "rec") {
       recorder = recorder || window.__tvRec($(".kt-recbox"), { en: EN, api: link("rec"), library: link("library"), changed: refresh, root: root, close: function () { open(""); },
         expired: function () { user = ""; askSso = true; render(); say(t("登入已過期，請重新登入"), true); } });
-      recorder.show(online);
+      recorder.show(airing());
     }
     var on = name === "list" && list.querySelector('[aria-pressed="true"]');
     if (on) list.scrollTop = on.offsetTop - list.offsetTop - list.clientHeight / 2;
@@ -389,7 +459,7 @@
   }
   document.addEventListener("touchstart", function (e) {
     if (drag) return endDrag();   // 第二根手指：取消
-    if (sheet || !online || e.touches.length > 1 || document.fullscreenElement ||
+    if (sheet || !airing() || e.touches.length > 1 || document.fullscreenElement ||
         !e.target.closest || !e.target.closest("#tv-remote, #player") || e.target.closest(".vjs-control-bar, .vjs-menu")) return;
     drag = { x: e.touches[0].clientX, y: e.touches[0].clientY, dir: "", on: false };
   }, { passive: true });
@@ -420,25 +490,37 @@
     html.classList.remove("kt-idle");
     clearTimeout(idleTimer);
     idleTimer = setTimeout(function () {
-      var v = document.querySelector("#player video"), f = root.querySelector(":focus-visible");
-      if (!v || v.paused || sheet || f || Date.now() < waitUntil || confirming) return wake();
+      var v = video(), f = root.querySelector(":focus-visible");
+      if (!v || v.paused || html.classList.contains("kt-offline") || sheet || f || Date.now() < waitUntil || confirming) return wake();
       html.classList.add("kt-idle");
     }, 4000);
   }
   ["pointermove", "pointerdown", "keydown", "focusin"].forEach(function (n) { document.addEventListener(n, wake, { passive: true }); });
 
   /* ---------- 播放器：開機後自動播放、卡住時重新載入、關機後播完緩衝 ---------- */
-  var playUntil = 0, starting = false, movedAt = 0, movedTo = -1, draining = false, offAt = 0;
-  var BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255], [0, 0, 0]], probe;
-  function isBars(v) {   // 機上盒關機後擷取卡輸出八色彩條，判斷方式同 tv_stream.py
-    try {
-      if (!probe) { var c = document.createElement("canvas"); c.width = 8; c.height = 4; probe = c.getContext("2d", { willReadFrequently: true }); }
-      probe.drawImage(v, 0, 0, 8, 4);
-      var d = probe.getImageData(0, 0, 8, 4).data;
-      for (var i = 0; i < 32; i++) for (var k = 0; k < 3; k++) if (Math.abs(d[i * 4 + k] - BARS[i % 8][k]) >= 60) return false;
-      return true;
-    } catch (e) { return false; }
+  var playUntil = 0, starting = false, movedAt = 0, movedTo = -1, draining = false, offAt = 0, isBars = window.__tvBars;
+  function checkBars(v) {   // 彩條一出現就蓋掉；正在播剩下的緩衝時，到這裡就是播完了
+    var b = !!v && isBars(v);
+    if (b === bars) return;
+    bars = b; barsAt = b ? Date.now() : 0;
+    html.classList.toggle("kt-dark", b);
+    if (b && document.pictureInPictureElement) document.exitPictureInPicture().catch(function () {});
+    if (b && draining) watchVideo(); else render();
   }
+  function look(v) {   // 每一格都看，彩條才不會露出來；不支援或影片藏著時，靠 watchVideo 每秒看一次
+    checkBars(v);
+    if (!v || v === eyed || !v.requestVideoFrameCallback) return;
+    eyed = v;
+    v.requestVideoFrameCallback(function next() {
+      if (v !== video()) { if (eyed === v) eyed = null; return; }
+      checkBars(v); v.requestVideoFrameCallback(next);
+    });
+  }
+  ["loadeddata", "play", "volumechange"].forEach(function (n) {
+    document.addEventListener(n, function (e) { if (e.target === video()) { hush(); look(e.target); } }, true);
+  });
+  function checkPoster(img) { if (img.closest && img.closest("#player")) img.style.visibility = isBars(img) ? "hidden" : ""; }   // 還沒按播放時的預覽圖，Owncast 每 20 秒換一張
+  document.addEventListener("load", function (e) { if (e.target.tagName === "IMG") checkPoster(e.target); }, true);
   function startPlaying(p) {
     starting = true;
     var done = function () { if (!p.paused()) playUntil = 0; };
@@ -453,19 +535,20 @@
     }).catch(function () {}).then(function () { starting = false; });
   }
   function watchVideo() {
-    var v = document.querySelector("#player video"), box = document.querySelector("#player .video-js"), p = box && box.player, now = Date.now();
+    var v = video(), box = document.querySelector("#player .video-js"), p = box && box.player, now = Date.now();
     var playing = !!v && !v.paused && !v.ended;
     if (!playing || v.currentTime !== movedTo) { movedAt = now; movedTo = v ? v.currentTime : -1; }
     if (online && p) {
       if (v.paused && now < playUntil && !starting) startPlaying(p);
-      else if (playing && now - movedAt > 12000) {   // 顯示播放中卻沒有前進：只重載串流，不必重新整理整頁
+      else if (playing && !stopping && now - movedAt > 12000) {   // 顯示播放中卻沒有前進：只重載串流，不必重新整理整頁
         movedAt = now; starting = false; playUntil = now + 60000;
         p.src(p.currentSources());
       }
     }
     if (online !== false) offAt = 0; else if (!offAt) offAt = now;
+    hush(); look(v);
     var was = draining;
-    draining = online === false && playing && now - movedAt < 4000 && now - offAt < 40000 && (was || now - offAt < 1500) && !isBars(v);
+    draining = online === false && playing && now - movedAt < 4000 && now - offAt < 40000 && (was || now - offAt < 1500) && !bars;
     if (online === false && playing && !draining) v.pause();   // 後面只剩彩條；停下來 Owncast 才會收掉播放器
     if (was !== draining) render();
   }
@@ -491,17 +574,21 @@
     keptAt = Date.now();
     fetch(link("keepalive"), { mode: "no-cors", credentials: "include", cache: "no-store" }).catch(function () {});
   }
-  function refresh() {
-    if (document.hidden || busy || drag) return;
-    checkChat();
-    var who = "";
+  var asked = 0, answered = 0, pending = 0;
+  function refresh(quick) {   // quick：等關機結果時每秒一次，上一次還沒回來就跳過
+    if (document.hidden || busy && !stopping || drag || quick && pending) return;
+    if (!quick) checkChat();
+    var who = "", no = ++asked;
+    pending++;
     Promise.all([fetch(API + "/state", { cache: "no-store" }), fetch("/api/status")].map(function (p, i) {
       return p.then(function (r) { if (!r.ok) throw new Error(); if (!i) who = r.headers.get("X-TV-User") || ""; return r.json(); });
     })).then(function (r) {
-      if (busy || drag) return;   // 直滑到一半不要換掉預告的目的台
+      if (busy && !stopping || drag || no < answered) return;   // 晚到的舊回應不算；直滑到一半不要換掉預告的目的台
       var first = user === undefined, was = user;
       var old = state && state.current;
       state = r[0]; online = !!r[1].online; viewers = r[1].viewerCount || 0;
+      answered = no; connected = r[1].lastConnectTime;
+      settle();
       watchVideo();
       user = who;
       keepSignedIn();
@@ -517,7 +604,7 @@
       if (online) bootUntil = 0;
       if (online && old && state.current && old !== state.current && !state.observed) waiting();   // 別人換了台；從畫面認出來的不用等
       render();
-    }).catch(function () { failed = true; say(t("遙控器暫時沒有回應"), true); });
+    }).catch(function () { failed = true; say(t("遙控器暫時沒有回應"), true); }).then(function () { pending--; });
   }
 
   fetch("/api/config").then(function (r) { return r.json(); }).then(function (c) {
@@ -554,6 +641,8 @@
   html.classList.add("kt");
   document.body.appendChild(root);
   render(); refresh(); wake();
+  document.querySelectorAll("#player img").forEach(checkPoster);
   setInterval(refresh, 5000);
+  setInterval(function () { if (stopping || bars) refresh(true); }, 1000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) askSso = true; refresh(); });
 })();

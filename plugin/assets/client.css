@@ -45,6 +45,7 @@ html.kt .vjs-owncast .vjs-big-play-button .vjs-icon-placeholder::before { conten
 /* 即時畫面（live.js）：放在播放器裡蓋住影片，比例與位置和影片相同 */
 #player .kl-view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 html.kt-live #player :is(.vjs-poster, [class*="VideoPoster-module"], .vjs-big-play-button, .vjs-loading-spinner, .vjs-big-unmute-button) { display: none !important; }
+html.kt-dark #player :is(video, .vjs-poster, [class*="VideoPoster-module"]) { visibility: hidden; }   /* 正在播彩條 */
 #player .kl-tag { position: absolute; z-index: 3; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding-left: 12px; border-radius: 99px; background: #000000d9; color: #fff; font: 500 13px/1.2 var(--kt-font); white-space: nowrap; }
 #player .kl-tag button { position: relative; height: 32px; margin: 0; padding: 0 12px; border: 0; border-radius: 99px; background: none; color: inherit; font: 700 13px/1 var(--kt-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; touch-action: manipulation; }
 #player .kl-tag button::after { content: ""; position: absolute; inset: -8px 0; }   /* 觸控範圍 48px */
