@@ -104,13 +104,6 @@ window.__tvClip = function (k) {
     const p = V; V = null; D.classList.remove("kc-live", "kc-wait");
     if (p.player) p.player.dispose(); else { p.el.pause(); p.el.removeAttribute("src"); p.el.load(); p.el.remove(); }
   }
-  function muteLive(on) {   // 開著工作區時直播先靜音，關閉後恢復；不要讓 Owncast 把靜音記成觀眾的音量
-    const v = document.querySelector("#player video"), volume = localStorage.getItem("owncast_volume");
-    if (!v || on && v.muted) return false;
-    v.muted = on;
-    setTimeout(() => { if (volume === null) localStorage.removeItem("owncast_volume"); else localStorage.setItem("owncast_volume", volume); }, 500);
-    return true;
-  }
   /* 預覽的音量：只有電腦版看得到（client.css），只改這裡的影片，不碰直播 */
   const VOLUME = "tv-remote:clip-volume", adjustable = () => $("vol").offsetWidth > 0;
   let level = 1, loud = 1;   // level＝現在的音量，0 是靜音；loud＝取消靜音後要回到的音量
@@ -361,7 +354,7 @@ window.__tvClip = function (k) {
   $("x").onclick = close;
   new ResizeObserver(() => { if (D.open) draw(); }).observe(D);
 
-  function hide() { if (!D.open) return; drop(); stopAt = 0; clearTimeout(thumbTimer); if (thumbStop) thumbStop.abort(); filmKey = ""; if (muted) muteLive(false); muted = false; D.close(); }
+  function hide() { if (!D.open) return; drop(); stopAt = 0; clearTimeout(thumbTimer); if (thumbStop) thumbStop.abort(); filmKey = ""; if (muted) window.__tvMuteLive(false); muted = false; D.close(); }
   function close() { hide(); k.close(); }
   return {
     get open() { return D.open; }, draw: () => { if (!dragging) draw(); }, hide,
@@ -369,7 +362,8 @@ window.__tvClip = function (k) {
     show() {
       if (D.open) return;
       if (C.start === null || C.start < first()) { C.start = last() - C.len; C.end = last(); setLength(C.len); at = C.start; view.span = 600; view.a = last(); }
-      shown = ""; D.showModal(); muted = muteLive(true); readSound(); drawSound(); say(); draw(); $("play").focus({ preventScroll: true });
+      shown = ""; document.dispatchEvent(new Event("tv-remote:clip")); D.showModal(); muted = window.__tvMuteLive(true);   // 開著工作區時直播先靜音，關閉後恢復
+      readSound(); drawSound(); say(); draw(); $("play").focus({ preventScroll: true });
     }
   };
 };

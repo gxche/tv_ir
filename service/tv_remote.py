@@ -10,7 +10,7 @@ REC_LOCK = os.environ.get("REC_LOCK_URL", "")   # 選用：錄影服務，錄影
 # 選用：給觀看頁用的網址。有 login 就表示要登入才能操作，由前面的反向代理把關（見 README）
 LINKS = {k: os.environ.get(v, "") for k, v in (("login", "LOGIN_URL"), ("logout", "LOGOUT_URL"),
                                                ("rec", "REC_API_URL"), ("library", "LIBRARY_URL"),
-                                               ("keepalive", "KEEPALIVE_URL"))}
+                                               ("keepalive", "KEEPALIVE_URL"), ("live", "LIVE_URL"))}
 # up / down 是頻道 +/-；nav_up / nav_down 是選單的上下鍵
 KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789",
         "back", "info", "guide", "audio",

@@ -7,6 +7,7 @@
 - 手機直放時上下滑動換台，會先預告要轉到哪一台，放開才送出
 - 頻道表、數字鍵、OK 與上下鍵、開關機（關機要按兩次）；學過的返回、資訊、節目表、聲音也會出現在「按鍵」
 - 選用：別的服務從畫面認出頻道後可以回報，觀看頁會改成實際的頻道，見「回報實際頻道」
+- 選用：操作時換成低延遲的即時畫面（service 的 `LIVE_URL`），操作完自動切回，見「即時畫面」
 - 聊天室：手機直放時電視在上、聊天在下；橫放與電腦在右側
 - 有新的聊天訊息時，聊天鍵顯示未讀數字（系統訊息不算，最慢約 5 秒更新）
 - 繁體中文與英文，依瀏覽器的首選語言切換；網址加 `?lang=en` 或 `?lang=zh` 可指定。後台設定頁只有中文。Owncast 聊天寫死的英文也會一併換成中文
@@ -144,6 +145,23 @@ python build_plugin.py   # 產生 tv-remote.ocpkg
 curl -i -X POST -H "X-TV-Remote: 1" https://tv.example.com/plugins/tv-remote/api/key/ok
 ```
 
+## 即時畫面（選用）
+
+直播慢十幾秒，操作節目表、轉台都要等。另外準備一路低延遲的 MJPEG，把網址填進 `LIVE_URL`（例如 `/now/live.mjpg`），觀看頁在操作時就會先換成它。這一路畫面的來源不在這個專案內；沒設定就和以前一樣，不會送出任何請求。
+
+- **何時切過去**：打開「按鍵」、按任何按鍵、轉台（頻道表、滑動、數字鍵）。錄影中、開著剪片段、分頁在背景時不切。只影響操作的那個人。
+- **何時切回**：關掉面板或轉完台後，等主要直播播到最後一次按鍵之後的畫面，通常約 10～15 秒；面板開著但 30 秒沒操作也會切回，再按就再切過去。也可以按畫面上的「切回直播」。時間用播放清單的 `EXT-X-PROGRAM-DATE-TIME` 判斷，沒有就固定等 25 秒。
+- **聲音**：即時畫面沒有聲音，主要直播在底下繼續播、暫時靜音，切回時恢復原本的音量。
+- **連不上時**：401、503、其他錯誤，3 秒沒有新畫面，或網路太慢（落後 1.5 秒以上，重開一次仍然如此），就留在（或回到）主要直播，遙控照常。
+
+`LIVE_URL` 要做到：
+
+- 和觀看頁同源，登入檢查與 `/plugins/tv-remote/api/` 相同，沒登入直接回 401，不要轉去登入頁；還沒有畫面回 503。
+- `multipart/x-mixed-replace; boundary=frame`，每格是完整的 JPEG，帶 `Content-Length`。
+- 網址加 `raw=1` 時內容相同，只把 `Content-Type` 換成 `application/octet-stream`。觀看頁固定帶這個參數：iPhone、iPad 與 Safari 的 `fetch` 讀不了 multipart，而用 `<img>` 就分不出 401、503，也沒辦法確實關掉連線。
+- 每格最好帶 `X-Timestamp`（擷取時的 Unix 秒數，可有小數），用來換算觀看裝置與伺服器的時鐘；沒有就用回應的 `Date`。
+- 反向代理不可緩衝、快取或壓縮（nginx 範例見 [`examples/nginx-authentik.conf`](examples/nginx-authentik.conf)）。不經過外掛轉送，因為 Owncast 在請求中途關頁時可能把外掛停住。
+
 ## 裝成 App（選用）
 
 觀看頁要用 HTTPS 打開，並在反向代理加三條規則（[`examples/nginx-authentik.conf`](examples/nginx-authentik.conf) 的「裝成 App」）：
@@ -164,7 +182,7 @@ curl -i -X POST -H "X-TV-Remote: 1" https://tv.example.com/plugins/tv-remote/api
 
 ## 使用限制
 
-- 轉台後直播畫面約十幾秒才跟上，這是編碼與 HLS 緩衝的延遲。
+- 轉台後直播畫面約十幾秒才跟上，這是編碼與 HLS 緩衝的延遲；接了「即時畫面」的人操作時不用等。
 - 用實體遙控器轉台時，網頁不知道目前是哪一台，除非有接「回報實際頻道」。
 - 從網頁打開節目表後再選台，會先送「返回」關掉它；用實體遙控器打開的不會知道。
 - 選台會送出補零的三位數，例如第 2 台送 `002`。
@@ -174,7 +192,7 @@ curl -i -X POST -H "X-TV-Remote: 1" https://tv.example.com/plugins/tv-remote/api
 
 ```sh
 python -m unittest discover tests
-node --test tests/plugin.test.js tests/sw.test.mjs
+node --test tests/plugin.test.js tests/sw.test.mjs tests/live.test.mjs
 ```
 
 早期版本是在 Windows 執行的獨立網頁遙控器，已由本外掛取代，仍可從 commit `4501e45` 取得。

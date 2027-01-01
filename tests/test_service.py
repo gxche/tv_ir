@@ -254,6 +254,7 @@ class Service(unittest.TestCase):
 
     def test_page_gets_the_keepalive_url(self):
         self.assertEqual(t.state()["links"]["keepalive"], "https://sso.example.com/me")
+        self.assertEqual(t.state()["links"]["live"], "")
         self.assertEqual(t.state()["links"]["login"], "")   # 沒設定就是空的，觀看頁不會送
 
     def test_only_standard_nec(self):

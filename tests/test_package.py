@@ -27,6 +27,7 @@ class Package(unittest.TestCase):
         m = json.loads(files["plugin.manifest.json"])
         for f in m["scripts"] + m["styles"]:
             self.assertIn("assets/" + f, files)
+        self.assertEqual(m["scripts"][0], "live.js")   # clip.js、client.js 會用到
         self.assertLess(m["scripts"].index("client.js"), m["scripts"].index("pwa.js"))   # pwa.js 要用 client.js 建的元素
         self.assertLess(m["styles"].index("client.css"), m["styles"].index("pwa.css"))
         for f in ("sw.js", "sw-off.js", "manifest.json", "apple-touch-icon.png"):

@@ -15,6 +15,7 @@ services:
       LOGIN_URL: ${LOGIN_URL:-}
       LOGOUT_URL: ${LOGOUT_URL:-}
       KEEPALIVE_URL: ${KEEPALIVE_URL:-}
+      LIVE_URL: ${LIVE_URL:-}
     group_add: ["${DIALOUT_GID:-20}"]   # 主機的 dialout 群組，才能開序列埠
     volumes: ["./data:/data"]           # 學到的按鍵碼、頻道表、目前頻道
     devices: ["${SERIAL_DEVICE:?請在 .env 設定 Arduino 的序列埠}:/dev/ttyUSB0"]

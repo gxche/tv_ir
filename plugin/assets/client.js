@@ -16,6 +16,7 @@
     "目前沒有訊號，機上盒可能關著": "No signal. The set-top box may be off", "目前沒有訊號": "No signal",
     "轉台中，畫面約十幾秒後跟上": "Changing channel, the picture follows in 10 to 15 seconds",
     "已送出，畫面約十幾秒後跟上": "Sent, the picture follows in 10 to 15 seconds",
+    "轉台中": "Changing channel", "已送出": "Sent", "即時畫面，沒有聲音": "Live view, no sound", "切回直播": "Back to stream",
     "{0} 人在看": "{0} watching", "第 {0} 台": "Channel {0}", "目前頻道不明": "Channel unknown",
     "下一台": "Next channel", "上一台": "Previous channel", "下一台：{0}": "Next channel: {0}", "上一台：{0}": "Previous channel: {0}",
     "輸入台號": "Enter a channel number", "指令沒有送出，請再試一次": "The command was not sent. Please try again",
@@ -134,7 +135,7 @@
   }
   function waiting() {   // 換台後到畫面跟上之前
     waitUntil = Date.now() + WAIT;
-    say(t("轉台中，畫面約十幾秒後跟上"), false, WAIT);
+    if (live.on) say(t("轉台中"), false, 4000); else say(t("轉台中，畫面約十幾秒後跟上"), false, WAIT);
     html.classList.add("kt-wait");
     clearTimeout(waitTimer);
     waitTimer = setTimeout(function () { html.classList.remove("kt-wait"); wake(); }, WAIT);
@@ -204,14 +205,22 @@
     if (!msg.textContent) text($(".kt-off p"), offText());
   }
 
+  /* ---------- 即時畫面（live.js）：操作時蓋在直播上面，沒設定 LIVE_URL 就什麼都不做 ---------- */
+  var live = window.__tvLive({
+    t: t, url: function () { return link("live"); },
+    can: function () { return allowed() && !!online && !draining && !locked() && !document.hidden && !root.querySelector("dialog[open]"); },
+    changed: function (on) { if (on && msg.textContent && !msg.classList.contains("bad")) say(""); }   // 「約十幾秒後跟上」已經不成立
+  });
+
   /* ---------- 指令 ---------- */
   function call(path, done) {
     if (busy) return;
+    live.touch(0);
     busy = true; render();
     fetch(API + path, { method: "POST", headers: { "X-TV-Remote": "1" } })
       .then(function (r) {
         if (r.status === 401) { user = ""; askSso = true; throw new Error("登入已過期，請重新登入"); }
-        return r.json().catch(function () { throw new Error(); }).then(function (d) { if (!r.ok) throw new Error(d.error); state = d; done(); });
+        return r.json().catch(function () { throw new Error(); }).then(function (d) { if (!r.ok) throw new Error(d.error); state = d; live.touch(/tune|up|down/.test(path) ? 4000 : 2000); done(); });
       })
       .catch(function (e) { say(t(e.message || "指令沒有送出，請再試一次"), true); wake(); })
       .then(function () { busy = false; render(); });
@@ -228,6 +237,7 @@
     if (n) tune(n); else render();
   }
   function onPad(k) {
+    live.touch();
     clearTimeout(typedTimer);
     if (k === "選台") return submitTyped();
     if (k === "清除") typed = "";
@@ -257,6 +267,7 @@
     var was = panel.contains(document.activeElement);
     if (sheet === "rec" && recorder) recorder.hide();
     sheet = name;
+    live.panel(name === "pad");
     panel.hidden = shade.hidden = !name;
     html.classList.toggle("kt-open", !!name); html.classList.toggle("kt-open-me", name === "me");
     typed = ""; clearTimeout(typedTimer);
@@ -351,7 +362,7 @@
     if (!b || b.disabled || e.composedPath().indexOf($(".kt-recbox")) >= 0) return;
     if (b.dataset.tune) tune(b.dataset.tune);
     else if (b.dataset.step) step(b.dataset.step);
-    else if (b.dataset.key) call("/key/" + b.dataset.key, function () { say(t("已送出，畫面約十幾秒後跟上")); });
+    else if (b.dataset.key) call("/key/" + b.dataset.key, function () { say(t(live.on ? "已送出" : "已送出，畫面約十幾秒後跟上")); });
     else if (b.dataset.pad) onPad(b.dataset.pad);
     else if (b.dataset.open) open(sheet === b.dataset.open ? "" : b.dataset.open);
     else if (b === power) onPower();
