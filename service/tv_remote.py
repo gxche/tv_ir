@@ -12,12 +12,17 @@ LINKS = {k: os.environ.get(v, "") for k, v in (("login", "LOGIN_URL"), ("logout"
                                                ("rec", "REC_API_URL"), ("library", "LIBRARY_URL"),
                                                ("keepalive", "KEEPALIVE_URL"))}
 # up / down 是頻道 +/-；nav_up / nav_down 是選單的上下鍵
-KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789"]
+KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789",
+        "left", "right", "back", "info", "guide", "audio", "fav1", "fav2", "fav3", "fav4", "fav5",
+        "scan", "eco", "picture", "vol_up", "vol_down", "mute"]   # 這一行外掛只讓後台使用，原因見 README
+STAY = {"power", "left", "right", "info", "guide", "audio"}   # 不會換頻道的按鍵；其他的按了就不知道是哪一台
 SAME_OK = ({"up", "nav_up"}, {"down", "nav_down"})   # 有些遙控器這兩組是同一個訊號
 DIGITS = 3         # 機上盒面板顯示三位數，補零後不必等輸入逾時
 KEY_GAP = 0.35     # 連續按鍵的間隔秒數
 LIST_CLOSE = 1.5   # 關閉頻道列表後，等機上盒能接受數字鍵的秒數
 POWER_GUARD = 5    # 開關機是同一個鍵，短時間內的第二次會抵銷第一次
+SETTLE = 20        # 轉台後這段時間，從畫面認出來的可能還是舊頻道
+LEARN_WAIT = 8     # 錄影服務的指令最多等學習放開遙控器幾秒（韌體一次學習約 5 秒）
 
 
 class Oops(Exception):
@@ -44,10 +49,15 @@ def save(name, value):
 codes = load("codes", {})
 channels = load("channels", [])
 current = load("current", None)
-learning = {"key": None, "status": "idle", "message": ""}
-last_power = -POWER_GUARD
+observed = False    # current 是從畫面認出來的，不是網頁選的
+# reason：timeout、unknown、unsupported、duplicate（same 是重複的那個鍵）、device
+learning = {"key": None, "status": "idle", "message": "", "reason": "", "same": ""}
+last_power = last_sent = -60
 list_open = False   # 由 OK 鍵的次數推算；用實體遙控器開關列表時會不準
+guide_open = False  # 節目表同樣會擋住數字鍵
 busy = threading.Lock()
+aim = threading.Lock()   # 保護 learning 與 armed
+armed = False       # 韌體正在等訊號，中途不能取消，只能改成學別的鍵
 port = None
 last_rec = upcoming = None
 
@@ -67,10 +77,10 @@ def recording():
     return last_rec
 
 
-def is_nec(raw):
-    """韌體只會重組「位址、反碼、指令、反碼」這種標準 NEC。"""
+def is_nec(raw, bits=32):
+    """韌體只會重組「位址、反碼、指令、反碼」這種標準 NEC。其他格式它收得到、也會回報，但送不出去。"""
     b = [raw >> s & 0xFF for s in (0, 8, 16, 24)]
-    return b[0] ^ b[1] == 0xFF and b[2] ^ b[3] == 0xFF
+    return bits == 32 and b[0] ^ b[1] == 0xFF and b[2] ^ b[3] == 0xFF
 
 
 def talk(line, timeouts):
@@ -109,23 +119,34 @@ def need(*keys):
         raise Oops(409, "這個按鍵還沒學習，請到後台設定")
 
 
-def set_current(n):
-    global current
-    current = n
+def set_current(n, seen=False):
+    global current, observed
+    current, observed = n, seen
     save("current", n)
 
 
+def observe(n):
+    """錄影服務從畫面認出的頻道：只更新顯示，不送出任何按鍵。"""
+    if not 0 < n < 10 ** DIGITS:
+        raise Oops(400, "頻道號碼不正確")
+    if n == current:
+        return
+    if time.monotonic() - last_sent < SETTLE:
+        raise Oops(409, "剛轉台，請稍後再回報")
+    set_current(n, seen=True)
+
+
 def close_list():
-    """頻道列表開著時機上盒會忽略數字鍵與頻道 +/-；OK 會選定並關閉列表。"""
-    global list_open
-    if list_open:
-        press("ok")
-        list_open = False
+    """頻道列表或節目表開著時機上盒會忽略數字鍵與頻道 +/-；OK 會選定並關閉列表，節目表用返回鍵關。"""
+    global list_open, guide_open
+    if list_open or guide_open:
+        press("ok" if list_open else "back" if "back" in codes else "guide")
+        list_open = guide_open = False
         time.sleep(LIST_CLOSE)
 
 
 def do_key(key):
-    global last_power, list_open
+    global last_power, last_sent, list_open, guide_open
     if key not in KEYS:
         raise Oops(404, "沒有這個按鍵")
     need(key)
@@ -136,15 +157,19 @@ def do_key(key):
     if key in ("up", "down"):
         close_list()
     press(key)
+    last_sent = time.monotonic()
     if key == "ok":
-        list_open = not list_open
-    elif key == "power":
-        list_open = False
-    if key != "power":
+        list_open = not list_open and not guide_open   # 在節目表裡按 OK 不會打開頻道列表
+    elif key == "guide":
+        list_open, guide_open = False, True
+    elif key in ("power", "back"):
+        list_open = guide_open = False
+    if key not in STAY:
         set_current(None)   # 不知道實際跳到哪一台
 
 
 def do_tune(n):
+    global last_sent
     if not 0 < n < 10 ** DIGITS:
         raise Oops(400, "頻道號碼不正確")
     digits = str(n).zfill(DIGITS)
@@ -155,41 +180,72 @@ def do_tune(n):
         if i:
             time.sleep(KEY_GAP)
         press(d)
+    last_sent = time.monotonic()
     set_current(n)
 
 
-def do_learn(key):
-    def finish(status, message=""):
-        learning.update(status=status, message=message)
+def judge(reply):
+    """韌體學習的結果。回傳要更新到 learning 的內容，成功時存下按鍵碼。"""
+    key, bad = learning["key"], lambda reason, message, same="": dict(status="error", reason=reason, message=message, same=same)
+    if "TIMEOUT" in reply:
+        return bad("timeout", "沒收到訊號")
+    if not reply.startswith("CODE:"):
+        return bad("unknown", "收到訊號，但認不出格式")
+    bits, raw = int(reply.split(":")[4]), int(reply.split(":")[5], 16)
+    if not is_nec(raw, bits):
+        return bad("unsupported", "這個鍵不是標準 NEC 格式，發射器送不出這種訊號")
+    same = [k for k, v in codes.items() if v == raw and k != key and {k, key} not in SAME_OK]
+    if same:
+        return bad("duplicate", "和已學習的按鍵相同", same[0])
+    codes[key] = raw
+    save("codes", codes)
+    # 數字鍵一定是機上盒的；裝置碼不同就是給別台用的
+    other = "1" in codes and codes["1"] & 0xFFFF != raw & 0xFFFF
+    return dict(status="ok", reason="other_device" if other else "", same="",
+                message="裝置碼和機上盒的不同，可能是給電視用的" if other else "")
+
+
+def do_learn():
+    global armed
     try:
         # talk 是產生器：WAITING、CODE:...、DONE
         lines = talk("LEARN_POWER", [2, 7, 2])
         if next(lines) != "WAITING":
-            return finish("error", "接收器沒有進入學習模式")
+            raise Oops(503, "接收器沒有進入學習模式")
         reply = next(lines)
-        if not reply.startswith("CODE:"):
-            return finish("error", "沒收到訊號，請靠近接收器再按一次" if "TIMEOUT" in reply else "訊號無法辨識，請再按一次")
-        next(lines, None)
-        raw = int(reply.split(":")[5], 16)
-        same = [k for k, v in codes.items() if v == raw and k != key and {k, key} not in SAME_OK]
-        if not is_nec(raw):
-            return finish("error", "這支遙控器不是標準 NEC 格式，韌體無法重送")
-        if same:
-            return finish("error", f"和已學習的「{same[0]}」相同，請確認按對按鍵")
-        codes[key] = raw
-        save("codes", codes)
-        finish("ok")
-    except Oops as e:
-        finish("error", str(e))
+        if reply.startswith("CODE:"):
+            next(lines, None)
+        if not reply:
+            raise Oops(503, "接收器沒有回應，請檢查 USB 線")
+        with aim:
+            armed = False
+            if learning["key"]:   # 沒有就是已停止
+                learning.update(judge(reply))
+    except (Oops, ValueError, IndexError) as e:
+        with aim:
+            armed = False
+            if learning["key"]:
+                learning.update(status="error", reason="device", message=str(e) if isinstance(e, Oops) else "接收器的回應看不懂")
     finally:
         busy.release()
 
 
-def start_learn(key):
-    if key not in KEYS:
+def aim_at(key):
+    """學習中改成學另一個鍵（跳過），key 是空的就停止。回傳現在是否正在等訊號。"""
+    if key and key not in KEYS:
         raise Oops(404, "沒有這個按鍵")
-    learning.update(key=key, status="waiting", message="")
-    threading.Thread(target=do_learn, args=(key,), daemon=True).start()
+    with aim:
+        if armed or not key:
+            learning.update(key=key or None, status="waiting" if key else "idle", message="", reason="", same="")
+        return armed
+
+
+def start_learn(key):
+    global armed
+    with aim:
+        armed = True
+        learning.update(key=key, status="waiting", message="", reason="", same="")
+    threading.Thread(target=do_learn, daemon=True).start()
 
 
 def set_channels(rows):
@@ -206,7 +262,7 @@ def set_channels(rows):
 
 def state():
     return {"learned": [k for k in KEYS if k in codes], "keys": KEYS, "channels": channels,
-            "current": current, "learning": learning,
+            "current": current, "observed": observed, "learning": learning,
             "recording": recording(), "upcoming": upcoming, "links": LINKS}
 
 
@@ -225,14 +281,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         action, _, arg = self.path.strip("/").partition("/")
-        if not busy.acquire(blocking=False):
-            return self.reply(409, {"error": "遙控器忙碌中，請稍候"})
-        held = True
+        recorder = self.headers.get("X-Recorder")   # 錄影服務；Owncast 外掛不會轉送這個標頭，觀眾帶不進來
+        held = False
         try:
-            # 預約錄影自己要開機、轉台；Owncast 外掛不會轉送這個標頭，觀眾帶不進來
-            if action in ("key", "tune") and not self.headers.get("X-Recorder") and recording():
+            if action == "learn" and (aim_at(arg) or not arg):
+                return self.reply(200, state())
+            held = busy.acquire(timeout=LEARN_WAIT if recorder and armed else 0)   # 預約錄影不能因為有人在學按鍵而轉不了台
+            if not held:
+                raise Oops(409, "遙控器忙碌中，請稍候")
+            # 預約錄影自己要開機、轉台
+            if action in ("key", "tune") and not recorder and recording():
                 raise Oops(423, "錄影中，不能轉台或關機")
-            if action == "key":
+            if action == "observed":
+                if not recorder:
+                    raise Oops(403, "只接受錄影服務的回報")
+                observe(int(arg))
+            elif action == "key":
                 do_key(arg)
             elif action == "tune":
                 do_tune(int(arg))
