@@ -178,6 +178,17 @@ class Service(unittest.TestCase):
         self.assertEqual(self.learn("mute", code(nec(3, addr=4)))["reason"], "other_device")   # 標準 NEC，但不是機上盒的
         self.assertEqual(t.codes["mute"], nec(3, addr=4))
 
+    def test_codes_of_removed_keys_are_ignored(self):
+        t.codes["fav1"] = nec(230)   # 舊版學過、現在沒有的鍵還留在檔案裡
+        s = t.state()
+        self.assertFalse([k for k in s["keys"] + s["learned"] if k.startswith("fav")])
+        for act in (t.do_key, t.aim_at):
+            with self.assertRaises(t.Oops) as e:
+                act("fav1")
+            self.assertEqual(e.exception.status, 404)
+        self.assertEqual(self.learn("info", code(nec(230)))["status"], "ok")   # 不會被當成重複
+        self.assertEqual(t.load("codes", {})["fav1"], nec(230))   # 碼不刪
+
     def test_volume_shares_the_arrow_codes(self):
         for k in ("left", "right", "vol_up", "vol_down"):
             del t.codes[k]

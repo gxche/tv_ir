@@ -13,7 +13,7 @@ LINKS = {k: os.environ.get(v, "") for k, v in (("login", "LOGIN_URL"), ("logout"
                                                ("keepalive", "KEEPALIVE_URL"))}
 # up / down 是頻道 +/-；nav_up / nav_down 是選單的上下鍵
 KEYS = ["power", "up", "down", "ok", "nav_up", "nav_down", *"0123456789",
-        "back", "info", "guide", "audio", "fav1", "fav2", "fav3", "fav4", "fav5",
+        "back", "info", "guide", "audio",
         "scan", "eco", "picture", "left", "right", "vol_up", "vol_down", "mute"]   # 這一行外掛只讓後台使用，原因見 README
 STAY = {"power", "left", "right", "info", "guide", "audio"}   # 不會換頻道的按鍵；其他的按了就不知道是哪一台
 SHARED = {"vol_up": "right", "vol_down": "left"}   # 沒開選單時左右就是調音量；沒有單獨學過音量就用左右的碼
@@ -200,7 +200,7 @@ def judge(reply):
     bits, raw = int(reply.split(":")[4]), int(reply.split(":")[5], 16)
     if not is_nec(raw, bits):
         return bad("unsupported", "這個鍵不是標準 NEC 格式，發射器送不出這種訊號")
-    same = [k for k, v in codes.items() if v == raw and k != key and {k, key} not in SAME_OK]
+    same = [k for k, v in codes.items() if v == raw and k in KEYS and k != key and {k, key} not in SAME_OK]
     if same:
         return bad("duplicate", "和已學習的按鍵相同", same[0])
     codes[key] = raw

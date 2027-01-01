@@ -2,7 +2,7 @@ const { definePlugin, owncast } = require("@owncast/plugin-sdk");
 
 const BACKEND = "http://tv-remote:5000";
 // 觀看頁能送的按鍵。掃描會重掃頻道、省電可能關機、畫面會改變比例、音量（左右是同一個訊號）與靜音會讓直播和錄影的聲音變小或消失，只給後台
-const VIEWER = "power|up|down|ok|nav_up|nav_down|back|info|guide|audio|fav[1-5]";
+const VIEWER = "power|up|down|ok|nav_up|nav_down|back|info|guide|audio";
 const ADMIN = VIEWER + "|\\d|scan|eco|picture|left|right|vol_up|vol_down|mute";
 const VIEWER_PATH = new RegExp(`^/api/(key/(${VIEWER})|tune/\\d{1,3})$`);
 const ADMIN_PATH = new RegExp(`^/admin/api/((key|learn)/(${ADMIN})|learn)$`);   // 只有 learn 是停止學習
