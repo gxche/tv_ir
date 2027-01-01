@@ -1,4 +1,4 @@
-// service worker 的規則。執行：node --test tests/test_sw.mjs
+// service worker 的規則。執行：node --test tests/sw.test.mjs
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs"; import vm from "node:vm";
 
 const ORIGIN = "https://tv.example.com", read = (f) => fs.readFileSync(new URL("../plugin/public/" + f, import.meta.url), "utf8");

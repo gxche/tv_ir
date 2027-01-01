@@ -3,18 +3,32 @@
 <title>遙控器設定</title>
 <style>
   body { margin: 0; padding: 4px 16px 32px; max-width: 760px; }
-  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 16px 0; }
+  h3 { margin: 24px 0 4px; font-size: 17px; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 12px 0; }
   .key { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 8px; }
   .key.on { border-color: #6544e9; box-shadow: 0 0 0 1px #6544e9; }
   .key b { font-size: 16px; } .key span { font-size: 13px; opacity: .75; }
+  .key div:last-child { display: flex; gap: 6px; flex: none; }
+  button.secondary:not(:disabled) { color: #6544e9; }   /* Owncast 給的字色太淡，看起來像停用 */
+  #bar { position: sticky; top: 8px; z-index: 1; margin: 16px 0; padding: 16px; border: 2px solid #6544e9; border-radius: 12px; background: Canvas; color: CanvasText; }
+  #bar [hidden] { display: none; }
+  #ask { margin: 2px 0 6px; font-size: 26px; font-weight: 700; line-height: 1.3; }
+  #step { margin: 0; font-size: 14px; opacity: .75; }
+  #bar button { min-height: 44px; min-width: 88px; }
   textarea { width: 100%; box-sizing: border-box; min-height: 260px; font: 15px/1.6 ui-monospace, Consolas, monospace; }
   [role=status] { min-height: 1.6em; font-weight: 600; }
 </style></head><body>
 <h2>學習遙控器按鍵</h2>
-<p>按「依序學習」後，把遙控器對準 Arduino 擴充板上的黑色接收器（約 5 到 10 公分），照提示各按一下。</p>
-<button id="all" type="button">依序學習未完成的按鍵</button> <button id="stop" type="button" class="secondary" hidden>停止</button>
+<p>把遙控器對準 Arduino 擴充板上的黑色接收器（約 5 到 10 公分），照提示各按一下。學到會「嗶」一聲，自動換下一個；沒有的按鍵按「跳過」。</p>
+<button id="all" type="button"></button>
+<section id="bar" aria-label="學習中" hidden>
+  <p id="step"></p>
+  <p id="ask" aria-live="assertive"></p>
+  <p id="hint" role="status"></p>
+  <button id="skip" type="button">跳過</button> <button id="again" type="button" hidden>繼續</button> <button id="stop" type="button" class="secondary">停止</button>
+</section>
 <p id="msg" role="status"></p>
-<div class="keys" id="keys"></div>
+<div id="keys"></div>
 <h2>頻道表</h2>
 <p>一行一台：號碼、空格、名稱。觀眾會在播放器下方看到這些按鈕。</p>
 <label for="ch">頻道</label>
@@ -22,56 +36,135 @@
 <p><button id="save" type="button">儲存頻道表</button> <span id="saved" role="status"></span></p>
 <script>
 const $ = (id) => document.getElementById(id);
-const NAMES = { power: "電源", up: "頻道 +", down: "頻道 −", ok: "OK", nav_up: "上鍵 ▲", nav_down: "下鍵 ▼" };
-const label = (k) => NAMES[k] || "數字 " + k;
+// \ufe0e：不要變成彩色的表情符號
+const NAMES = { power: "電源", up: "頻道 ︿", down: "頻道 ﹀", ok: "OK", nav_up: "上 ▲\ufe0e", nav_down: "下 ▼\ufe0e",
+  left: "左 ◀\ufe0e", right: "右 ▶\ufe0e", back: "返回", info: "資訊", guide: "節目表", audio: "聲音",
+  scan: "掃描", eco: "省電", picture: "畫面", vol_up: "音量 ＋", vol_down: "音量 －", mute: "靜音" };
+const label = (k) => NAMES[k] || (k.startsWith("fav") ? "喜愛" + k.slice(3) : "數字 " + k);
+// 測試前要再按一次的按鍵，說明會發生什麼事
+const CAREFUL = { power: "會開機或關機，所有人的直播會中斷", scan: "機上盒可能會重新掃描頻道", eco: "機上盒可能會關機或進入省電",
+  picture: "可能會改變所有人看到的畫面比例", vol_up: "直播和錄影的音量可能會改變", vol_down: "直播和錄影的音量可能會改變", mute: "直播和錄影可能會沒有聲音" };
+const TV = ["mute", "vol_up", "vol_down"];   // 遙控器上通常留給電視用，沒設定就不會發射
+const GROUPS = [
+  ["基本按鍵", "數字鍵 0 到 9 都學過才能直接選台。", (k) => !CAREFUL[k] && !/^(left|right|back|info|guide|audio|fav)/.test(k) || k === "power"],
+  ["觀看頁的其他按鍵", "學過的才會出現在觀看頁的「按鍵」。", (k) => /^(left|right|back|info|guide|audio|fav)/.test(k)],
+  ["只能在這裡用的按鍵", "這些不會放到觀看頁，免得有人按到：掃描會重新掃描頻道，省電可能關機，畫面會改變所有人看到的比例，音量和靜音會讓直播和錄影的聲音變小或消失。", (k) => CAREFUL[k] && k !== "power"],
+];
+const PAUSE = 12;   // 連續這麼多次沒訊號（每次約 5 秒）就暫停，不要一直占用遙控器
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let state, run = 0, active = null;
+const notes = {};   // 這次打開頁面後的學習結果
+let state, run = 0, active = null, skip = false, resume = null, sure = null, sureTimer, audio;
 
 async function api(path, body) {
   const r = await fetch("/plugins/tv-remote" + path, path === "/api/state" ? {} : { method: "POST", headers: { "X-TV-Remote": "1", "Content-Type": "application/json" }, body });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error);
+  const d = await r.json().catch(() => ({ error: "伺服器沒有回應，請重新整理" }));
+  if (!r.ok) throw Object.assign(new Error(d.error), { status: r.status });
   return d;
 }
+function beep(good) {   // 眼睛在看遙控器，用聲音告訴結果
+  try {
+    audio = audio || new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime;
+    o.frequency.value = good ? 1320 : 260; g.gain.value = .08;
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + (good ? .12 : .3));
+  } catch (e) { /* 沒有喇叭也能學 */ }
+}
+const todo = () => state.keys.filter((k) => !state.learned.includes(k));
+function make(tag, text, cls) { const x = document.createElement(tag); x.textContent = text; if (cls) x.className = cls; return x; }
+function test(k) {
+  clearTimeout(sureTimer);
+  if (CAREFUL[k] && sure !== k) {
+    sure = k; $("msg").textContent = "「" + label(k) + "」" + CAREFUL[k] + "。確定要送就再按一次";
+    sureTimer = setTimeout(() => { sure = null; $("msg").textContent = ""; draw(); }, 5000);
+    return draw();
+  }
+  sure = null; draw();
+  api("/admin/api/key/" + k).then(() => { $("msg").textContent = "已發射「" + label(k) + "」"; }, (e) => { $("msg").textContent = e.message; });
+}
+function card(k) {
+  const row = make("div", "", "key" + (k === active ? " on" : "")), left = make("div", ""), btns = make("div", ""), done = state.learned.includes(k);
+  left.append(make("b", label(k)), make("br", ""), make("span", k === active ? "等待訊號" : (done ? "已學習" : "未學習") + (notes[k] ? "，" + notes[k] : "")));
+  const add = (text, fn) => { const x = make("button", text, "secondary"); x.type = "button"; x.disabled = !!active; x.dataset.k = k + text; x.onclick = fn; x.setAttribute("aria-label", text + "「" + label(k) + "」"); btns.append(x); };
+  if (done) { add(sure === k ? "確定" : "測試", () => test(k)); add("重學", () => learn([k])); } else add("學習", () => learn([k]));
+  row.append(left, btns);
+  return row;
+}
 function draw() {
-  $("keys").replaceChildren(...state.keys.map((k) => {
-    const row = document.createElement("div"), left = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"), btns = document.createElement("div");
-    const done = state.learned.includes(k);
-    row.className = "key" + (k === active ? " on" : "");
-    b.textContent = label(k); s.textContent = k === active ? "等待訊號" : done ? "已學習" : "未學習";
-    left.append(b, document.createElement("br"), s);
-    const add = (t, fn) => { const x = document.createElement("button"); x.type = "button"; x.className = "secondary"; x.textContent = t; x.disabled = !!active; x.onclick = fn; btns.append(x); };
-    if (done) add("測試", () => api("/admin/api/key/" + k).then(() => { $("msg").textContent = "已發射「" + label(k) + "」"; }, (e) => { $("msg").textContent = e.message; }));
-    else add("學習", () => learn([k]));
-    if (done) s.onclick = () => active || learn([k]), s.title = "點一下重新學習", s.style.cursor = "pointer";
-    row.append(left, btns);
-    return row;
+  const at = document.activeElement && document.activeElement.dataset.k;   // 重畫後焦點留在同一個鍵
+  $("keys").replaceChildren(...GROUPS.flatMap(([title, about, mine]) => {
+    const box = make("div", "", "keys");
+    box.append(...state.keys.filter(mine).map(card));
+    return [make("h3", title), make("p", about), box];
   }));
+  if (at) { const b = [...$("keys").querySelectorAll("button")].find((x) => x.dataset.k === at || x.dataset.k === at.replace("測試", "確定")); if (b) b.focus({ preventScroll: true }); }
+  $("all").textContent = todo().length ? "依序學習未完成的按鍵（" + todo().length + " 個）" : "所有按鍵都學過了";
+  $("all").disabled = !!active || !todo().length;
+  $("bar").hidden = !active;
+}
+function why(l, k, tries) {
+  if (l.reason === "timeout") return TV.includes(k) ? "還沒收到訊號。這個鍵通常是給電視用的，沒設定過就不會發射，可以跳過" : tries < 2 ? "等待訊號" : "還沒收到訊號，請靠近接收器再按一次";
+  if (l.reason === "unknown") return "收到訊號，但認不出格式。請再按一次，一直這樣就按「跳過」";
+  if (l.reason === "unsupported") return "這個鍵不是標準 NEC 格式，可能是給電視用的，發射器送不出來。請按「跳過」";
+  if (l.reason === "duplicate") return "這和學過的「" + label(l.same) + "」是同一個訊號，請確認按對按鍵";
+  return l.message;
+}
+async function listen(k) {   // 回傳是否學會；跳過與停止都是 false
+  const me = run, over = () => me !== run || skip;
+  for (let tries = 1, silent = 0; ; tries++) {
+    for (let wait = 0; ; wait++) {   // 剛好有人在轉台就等一下
+      try { state = await api("/admin/api/learn/" + k); break; }
+      catch (e) { if (e.status !== 409 || wait === 15) throw e; await sleep(500); if (over()) return false; }
+    }
+    while (!over() && state.learning.status === "waiting") { await sleep(300); if (!over()) state = await api("/api/state"); }
+    if (over()) return false;
+    const l = state.learning;
+    if (l.status === "ok") { notes[k] = l.message; return true; }
+    if (l.reason === "device") throw new Error(l.message);
+    if (l.reason !== "timeout") beep(false);
+    if (l.reason === "unsupported") notes[k] = "格式不支援";
+    $("hint").textContent = why(l, k, tries);
+    silent = l.reason === "timeout" ? silent + 1 : 0;
+    if (silent >= PAUSE) {
+      silent = 0; $("hint").textContent = "很久沒有收到訊號，先暫停。準備好再按「繼續」"; $("again").hidden = false;
+      await new Promise((r) => { resume = r; }); $("again").hidden = true;
+      if (over()) return false;
+      $("hint").textContent = "等待訊號";
+    }
+  }
 }
 async function learn(keys) {
-  const me = ++run;
-  $("all").disabled = true; $("stop").hidden = false;
+  const me = ++run, skipped = [];
+  beep(true);   // 先響一聲，也讓瀏覽器允許之後的聲音
+  $("msg").textContent = "";
   try {
-    for (const k of keys) {
-      for (let tries = 0; ; tries++) {
-        active = k; draw();
-        $("msg").textContent = "請按遙控器的「" + label(k) + "」" + (tries ? "（" + state.learning.message + "）" : "");
-        state = await api("/admin/api/learn/" + k);
-        while (state.learning.status === "waiting") { await sleep(350); state = await api("/api/state"); }
-        if (me !== run) return;
-        if (state.learning.status === "ok") break;
-        if (tries === 5) throw new Error("「" + label(k) + "」學習失敗：" + state.learning.message);
-      }
-      $("msg").textContent = "「" + label(k) + "」完成"; active = null; draw();
-      await sleep(900);   // 讓手指離開按鍵，避免下一鍵收到同一個訊號
+    for (const [i, k] of keys.entries()) {
+      const first = !active;
+      active = k; skip = false; draw();
+      if (first) { $("skip").focus({ preventScroll: true }); $("bar").scrollIntoView({ block: "nearest" }); }
+      $("step").textContent = keys.length > 1 ? "第 " + (i + 1) + "／" + keys.length + " 個" + (keys[i + 1] ? "，下一個是「" + label(keys[i + 1]) + "」" : "，最後一個") : "";
+      $("ask").textContent = "請按「" + label(k) + "」"; $("hint").textContent = "等待訊號";
+      const ok = await listen(k);
+      if (me !== run) return;
+      if (!ok) { skipped.push(label(k)); continue; }
+      beep(true); $("hint").textContent = "學到了";
+      await sleep(600);   // 讓手指離開按鍵，避免下一鍵收到同一個訊號
       if (me !== run) return;
     }
-    $("msg").textContent = "全部完成，可以按「測試」確認";
-  } catch (e) { $("msg").textContent = e.message; }
-  finally { if (me === run) { active = null; $("all").disabled = false; $("stop").hidden = true; draw(); } }
+    $("msg").textContent = "學會 " + (keys.length - skipped.length) + " 個" + (skipped.length ? "，跳過：" + skipped.join("、") : "") + "。可以按「測試」確認";
+  } catch (e) { if (me === run) $("msg").textContent = e.message; }
+  finally { if (me === run) end(); }
 }
-$("all").onclick = () => { const todo = state.keys.filter((k) => !state.learned.includes(k)); todo.length ? learn(todo) : $("msg").textContent = "所有按鍵都學習過了"; };
-$("stop").onclick = () => { run++; active = null; $("all").disabled = false; $("stop").hidden = true; $("msg").textContent = "已停止"; draw(); };
+function end() {
+  run++; active = null; draw();
+  $("msg").scrollIntoView({ block: "nearest" });
+  if (resume) resume();
+  api("/admin/api/learn").catch(() => {});   // 告訴服務不要再收，免得之後的訊號被記成這個鍵
+}
+$("all").onclick = () => learn(todo());
+$("skip").onclick = () => { skip = true; if (resume) resume(); };
+$("again").onclick = () => resume && resume();
+$("stop").onclick = () => { $("msg").textContent = "已停止，學過的都已儲存"; end(); };
+addEventListener("pagehide", () => { if (active) fetch("/plugins/tv-remote/admin/api/learn", { method: "POST", headers: { "X-TV-Remote": "1" }, keepalive: true }); });
 $("save").onclick = async () => {
   try {
     const rows = $("ch").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
