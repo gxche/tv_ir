@@ -154,6 +154,8 @@
       if (off) leaveVideo();
       wake();   // 控制可能正收起，不叫醒的話「開機」第一下會點不到
     }
+    if (recorder && told !== dimmed()) recorder.draw();   // 錄影面板開著時，正在關機就停在「稍後」，沒關成馬上恢復
+    told = dimmed();
     if (!state) return;
     var ok = allowed(), acct = ok && !!user;
     html.classList.toggle("kt-in", ok); html.classList.toggle("kt-out", !ok);
@@ -279,10 +281,12 @@
   // 期限的根據：機上盒反應 1～3 秒；tv_stream.py 每 2 秒取樣、連續 5 次彩條才停，最多 10 秒；停止推流最多 5 秒；這裡每秒問一次
   var OFF_LIMIT = 20000, OFF_KEY = "tv-remote:stopping";   // 記在這台裝置：重新整理、其他分頁都接得上。"" 是已經有結果，沒有這一項是沒送出去
   var stopping = savedStop(localStorage.getItem(OFF_KEY)), connected = null, hushed = false, resume = false;   // connected：這次開播的時間；hushed：聲音是這裡關的；resume：關機前正在播
-  var bars = false, barsAt = 0, darkAt = 0, eyed = null;   // 主要直播正在播彩條、從何時開始；即時畫面看到彩條的時間；正在逐格看的影片
+  var told = "", bars = false, barsAt = 0, darkAt = 0, eyed = null;   // 主要直播正在播彩條、從何時開始；即時畫面看到彩條的時間；正在逐格看的影片
   function savedStop(s) {
     try { var o = JSON.parse(s || "null"); return o && Math.abs(Date.now() - o.at) < OFF_LIMIT ? o : null; } catch (e) { return null; }
   }
+  // 給錄影面板：沒有節目了，但錄影服務還說有訊號。它看最後一段錄到何時，離線後最多再 20 秒才會改口
+  function dimmed() { return stopping ? "stopping" : bars || online === false && (!offAt || Date.now() - offAt < 25000) ? "dark" : ""; }
   function airing() { return !!online && !stopping && !bars; }   // 有節目可以操作
   function video() { return document.querySelector("#player video"); }
   function hush() { if (stopping) hushed = window.__tvMuteLive(true) || hushed; }
@@ -348,7 +352,7 @@
     panel.setAttribute("aria-label", title);
     text($(".kt-sheet h2"), title);
     if (name === "rec") {
-      recorder = recorder || window.__tvRec($(".kt-recbox"), { en: EN, api: link("rec"), library: link("library"), changed: refresh, root: root, close: function () { open(""); },
+      recorder = recorder || window.__tvRec($(".kt-recbox"), { en: EN, api: link("rec"), library: link("library"), changed: refresh, off: dimmed, root: root, close: function () { open(""); },
         expired: function () { user = ""; askSso = true; render(); say(t("登入已過期，請重新登入"), true); } });
       recorder.show(airing());
     }

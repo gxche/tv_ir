@@ -9,6 +9,7 @@ window.__tvRec = function (box, ctx) {
     "日期": "Date", "重複": "Repeat", "預約錄影": "Schedule recording", "已預約": "Scheduled", "已存的錄影": "Saved recordings", "看錄影": "Watch recordings",
     "頻道不明": "Channel unknown", "目前沒有訊號": "No signal", "目前頻道": "Current channel",
     "現在沒有訊號，機上盒可能關著，所以不能馬上錄。可以先預約，時間到會自動開機。": "There is no signal, the box may be off, so you can't record right now. Schedule it instead: the box turns on by itself.",
+    "正在關機，所以不能馬上錄。可以先預約，時間到會自動開機。": "The TV is turning off, so you can't record right now. Schedule it instead: the box turns on by itself.",
     "還在播、想從前面錄到播完，用這個。已經播完、只留一段，用「剪片段」。": "For a show that is still on: records from earlier until it ends. Already over and you only want a part? Use Clip.",
     "錄影中，{0} 開始，由 {1} 錄影": "Recording since {0}, started by {1}", "{0}前": "{0} ago", "{0}後": "in {0}", "還沒有可回溯的畫面": "Nothing to go back to yet",
     "共 {0}，約 {1} GB。": "{0} total, about {1} GB. ", "錄影中不能從網頁轉台或關機。": "Nobody can change channel or turn off while recording.",
@@ -137,7 +138,8 @@ window.__tvRec = function (box, ctx) {
   function item(title, detail) { const li = el("li"), d = el("div", title); d.append(el("div", detail, "kr-dim")); li.append(d); return li; }
 
   /* ---------- 什麼時候開始 ---------- */
-  const view = () => !S ? guess : rec() || !S.signal ? "later" : mode;   // 錄影中、沒有訊號時只能預約；錄影中上面另外有目前這段的狀態
+  const lit = () => !!S && S.signal && !ctx.off();   // 關機後 signal 還會維持 true 約三十秒（先錄到彩條，離線後又看最後一段），所以也要看觀看頁
+  const view = () => !S ? guess : rec() || !lit() ? "later" : mode;   // 錄影中、沒有訊號時只能預約；錄影中上面另外有目前這段的狀態
   function turn() {   // 換成另一種開始方式，或錄影開始、結束時：帶著已經填好的結束時間（名稱在輸入時就同步）
     const v = view(), r = rec(), id = r ? r.id : "", to = v === "later", begun = id && id !== job;
     if (job && id !== job) end = null;   // 那是上一段錄影的
@@ -153,13 +155,13 @@ window.__tvRec = function (box, ctx) {
     shown = v; $("rec").scrollTop = 0;
   }
   function drawWhen() {
-    const r = rec(), later = view() === "later", off = !!S && !r && !S.signal;
+    const r = rec(), later = view() === "later", off = !!S && !r && !lit();
     $("head").hidden = later && !r; $("when").hidden = !!r; $("now").hidden = later && !r; $("plan").hidden = !later; $("rec").classList.toggle("kr-on", !!r);
     $("when").querySelectorAll("button").forEach(b => {
       const k = b.dataset.mode; b.setAttribute("aria-pressed", k === view()); b.disabled = off && k !== "later";
       if (k === "later") put(b, t(P.id ? "編輯預約" : "稍後"));
     });
-    put($("why"), off ? t("現在沒有訊號，機上盒可能關著，所以不能馬上錄。可以先預約，時間到會自動開機。") : view() === "back" ? t("還在播、想從前面錄到播完，用這個。已經播完、只留一段，用「剪片段」。") : "");
+    put($("why"), off ? t(ctx.off() === "stopping" ? "正在關機，所以不能馬上錄。可以先預約，時間到會自動開機。" : "現在沒有訊號，機上盒可能關著，所以不能馬上錄。可以先預約，時間到會自動開機。") : view() === "back" ? t("還在播、想從前面錄到播完，用這個。已經播完、只留一段，用「剪片段」。") : "");
     $("next").hidden = !r; put($("next"), t(P.id ? "編輯預約" : "預約下一個"));
   }
 
@@ -189,7 +191,7 @@ window.__tvRec = function (box, ctx) {
     put($("endMax"), t("{0}後", span(max * 5)));
     const total = (to - (r ? r.start : from)) / 60;
     put($("sum"), t("共 {0}，約 {1} GB。", span(total), (total * perMin(S.rate)).toFixed(1)) + (r ? "" : t("錄影中不能從網頁轉台或關機。")));
-    $("go").disabled = busy || !S.signal || latest() - at < 60 || past && !m;
+    $("go").disabled = busy || !lit() || latest() - at < 60 || past && !m;
     $("stop").disabled = $("end").disabled = $("endText").disabled = !!r && !mine || busy;
     $("change").disabled = busy || !mine || end === null || Math.abs(to - r.end) < 30;
   }
@@ -409,7 +411,7 @@ window.__tvRec = function (box, ctx) {
     const at = now(), r = rec(), to = clamp(end !== null ? end : r ? r.end : snap(at + 7200), at + 60, latest());
     const length = clamp(Math.min(Math.round((to - at) / 60), Math.floor((latest() - at) / 60)), 1, MAX_AFTER);   // 進位後不能蓋到下一個預約
     if (r) return post("end", { length });
-    if (S.signal) post("start", { title: $("title").value, before: mode !== "back" || start === null ? 0 : Math.round((at - start) / 60), length });
+    if (lit()) post("start", { title: $("title").value, before: mode !== "back" || start === null ? 0 : Math.round((at - start) / 60), length });
   };
   $("stop").onclick = () => post("stop");
   $("plan").onsubmit = async e => {
@@ -428,6 +430,7 @@ window.__tvRec = function (box, ctx) {
   if (ctx.library) $("watch").href = ctx.library; else $("watch").hidden = true;
   pick("rec");
   return {
+    draw,
     show(online) { if (!S) { guess = online ? "now" : "later"; draw(); } else if (!P.used) { planNext(); draw(); } clearInterval(timer); poll(); timer = setInterval(poll, 5000); },
     hide() { clearInterval(timer); timer = 0; if (studio) studio.hide(); if (tab === "clip") pick("rec"); }
   };
