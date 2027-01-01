@@ -2,7 +2,7 @@
   "api": "1",
   "name": "TV Remote",
   "slug": "tv-remote",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "把觀看頁換成「數位電視」滿版直滑介面：滑動或點選換台、開關機；後台可學習按鍵與編輯頻道。",
   "category": "video",
   "permissions": ["http.serve", "ui.modify", "network.fetch"],

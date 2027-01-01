@@ -3,7 +3,7 @@
 window.__tvClip = function (k) {
   "use strict";
   Object.assign(k.english, {
-    "剪片段": "Clip", "關閉": "Close", "播放": "Play", "暫停": "Pause", "目前": "Now at", "目前時間": "Current position", "設為開始": "Set start", "設為結束": "Set end",
+    "剪片段": "Clip", "關閉": "Close", "播放": "Play", "暫停": "Pause", "音量": "Volume", "靜音": "Mute", "取消靜音": "Unmute", "目前": "Now at", "目前時間": "Current position", "設為開始": "Set start", "設為結束": "Set end",
     "整天": "All day", "1 小時": "1 hour", "10 分鐘": "10 min", "1 分鐘": "1 min", "5 分鐘": "5 min", "30 分鐘": "30 min", "選取範圍": "Selection", "時間軸範圍": "Timeline range", "長度": "Length", "開頭": "Start", "結尾": "End",
     "預覽選取範圍": "Preview selection", "停止預覽": "Stop preview", "剪下來": "Save clip", "移動 {0} 秒": "Move {0} seconds", "開始{0} 秒": "Start {0} s", "結束{0} 秒": "End {0} s", "{0} 秒": "{0} s",
     "時間以主機時間為準，實際內容請看畫面。": "Times follow the recorder's clock; check the picture for the exact moment. ", "約 {0}。": "About {0}. ",
@@ -16,6 +16,7 @@ window.__tvClip = function (k) {
   const MIN = 5, MAX = 10800, ZOOM = [[0, "整天"], [3600, "1 小時"], [600, "10 分鐘"], [-1, "選取範圍"]], LENGTHS = [[60, "1 分鐘"], [300, "5 分鐘"], [600, "10 分鐘"], [1800, "30 分鐘"], [3600, "1 小時"]];
   const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600];
   const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, PLAY = svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'), PAUSE = svg('<path d="M8 5v14M16 5v14" stroke-width="4"/>');
+  const speaker = d => svg('<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/>' + d), LOUD = speaker('<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'), SOFT = speaker('<path d="M15.5 9a4.2 4.2 0 0 1 0 6"/>'), SILENT = speaker('<path d="M16 9.5l5 5M21 9.5l-5 5"/>');
   const by = (n, label) => `<button type="button" data-by="${n}" aria-label="${t(label, (n < 0 ? "−" : "+") + Math.abs(n))}">${(n < 0 ? "−" : "+") + Math.abs(n)}</button>`;
   const field = (id, label, aria) => `<label for="kc-${id}">${t(label)}<span class="kr-dim" id="kc-${id}Day"></span></label><input class="kc-clock" id="kc-${id}" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="${t(aria)}">`;
   const row = (id, label, move) => `<div class="kc-row" data-edge="${id}">${field(id, label, label + "時間")}<div class="kc-by" role="group">${[-10, -1, 1, 10].map(n => by(n, move)).join("")}</div></div>`;
@@ -26,6 +27,7 @@ window.__tvClip = function (k) {
     <div class="kc-stage" id="kc-stage"><img id="kc-img" alt="" hidden><p id="kc-none"></p><i class="kc-spin" aria-hidden="true"></i></div>
     <div class="kc-ctrl">
       <div class="kc-move">${by(-10, "移動 {0} 秒")}${by(-1, "移動 {0} 秒")}<button type="button" class="kc-play" id="kc-play"></button>${by(1, "移動 {0} 秒")}${by(10, "移動 {0} 秒")}</div>
+      <div class="kc-vol" id="kc-vol"><button type="button" id="kc-mute"></button><input type="range" id="kc-level" min="0" max="100" step="5" aria-label="${t("音量")}"></div>
       <div class="kc-at">${field("at", "目前", "目前時間")}</div>
       <div class="kc-marks"><button type="button" id="kc-in">${t("設為開始")}<kbd>I</kbd></button><button type="button" id="kc-out">${t("設為結束")}<kbd>O</kbd></button></div>
     </div>
@@ -109,6 +111,26 @@ window.__tvClip = function (k) {
     setTimeout(() => { if (volume === null) localStorage.removeItem("owncast_volume"); else localStorage.setItem("owncast_volume", volume); }, 500);
     return true;
   }
+  /* 預覽的音量：只有電腦版看得到（client.css），只改這裡的影片，不碰直播 */
+  const VOLUME = "tv-remote:clip-volume", adjustable = () => $("vol").offsetWidth > 0;
+  let level = 1, loud = 1;   // level＝現在的音量，0 是靜音；loud＝取消靜音後要回到的音量
+  function readSound() {   // 沒調過就跟直播的音量一樣
+    const v = document.querySelector("#player video"); level = loud = v && v.volume || 1;
+    try { const [a, b] = JSON.parse(localStorage.getItem(VOLUME)); if (a >= 0 && a <= 1 && b > 0 && b <= 1) { level = +a; loud = +b; } } catch (e) { /* 沒存過或不能讀 */ }
+  }
+  function setSound() { if (V && adjustable()) { V.el.volume = level; V.el.muted = !level; } }
+  function drawSound() {
+    const n = Math.round(level * 100), b = $("mute"), r = $("level");
+    b.innerHTML = !n ? SILENT : n < 50 ? SOFT : LOUD; b.setAttribute("aria-label", t(n ? "靜音" : "取消靜音"));
+    r.value = n; r.style.setProperty("--b", n + "%"); r.setAttribute("aria-valuetext", n ? n + "%" : t("靜音"));
+  }
+  function keepSound(v) { level = v; setSound(); drawSound(); try { localStorage.setItem(VOLUME, JSON.stringify([level, loud])); } catch (e) { /* 不能存就只用這一次 */ } }
+  $("level").oninput = e => keepSound(e.target.value / 100);
+  $("level").onchange = () => { if (level) { loud = level; keepSound(level); } };   // 放開才算數，一路拖到 0 也能回到拖之前的音量
+  $("level").onpointerup = () => D.focus({ preventScroll: true });   // 滑鼠調完，方向鍵還給移動時間
+  $("mute").onclick = () => { if (level) loud = level; keepSound(level ? 0 : loud); };
+  { const v = document.createElement("video"); v.volume = .5; setTimeout(() => { $("vol").hidden = v.volume !== .5; }); }   // iOS 不讓網頁改音量，接了滑鼠的 iPad 也一樣
+
   async function load(until) {   // 載入目前位置前後的影片；一次最多半小時，播完再接下一段
     drop();
     const b = Math.min(last(), Math.max(at + 1800, until || 0)), a = Math.max(first(), Math.min(at - 15, b - MIN - 1), b - MAX);
@@ -130,7 +152,7 @@ window.__tvClip = function (k) {
     let m = 0; me.map = /# map (.*)/.exec(text)[1].split(" ").map(x => { const [w, n] = x.split("+").map(Number), p = [w, n, m]; m += n; return p; });
     const ready = new Promise(ok => { el.onloadedmetadata = ok; });
     if (native) el.src = url; else { me.player = new Player(el, { controls: false, fill: true, userActions: { click: false, doubleClick: false } }, () => {}); me.player.src({ src: url, type }); }
-    await ready;
+    await ready; setSound();   // video.js 載入時會把音量設回 1
     return V === me ? me : null;
   }
   async function play(until) {
@@ -323,7 +345,7 @@ window.__tvClip = function (k) {
   };
   const onKey = e => {
     e.stopPropagation();   // 電視頁和 Owncast 自己的快速鍵不可一起動作
-    if (e.target.closest && e.target.closest("input") || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input") && (e.target.type !== "range" || /^(Arrow|Page|Home|End)/.test(e.key)) || e.ctrlKey || e.metaKey || e.altKey) return;
     const on = e.target.closest("button"); if (on && (e.key === "Enter" || e.key === " " && on.matches(":focus-visible") && !on.dataset.mouse)) return;
     const act = { " ": toggle, k: toggle, ArrowLeft: () => seek(at - (e.shiftKey ? 10 : 1)), ArrowRight: () => seek(at + (e.shiftKey ? 10 : 1)), i: markStart, "[": markStart, o: markEnd, "]": markEnd, p: test,
       Home: () => seek(C.start), End: () => seek(C.end), "+": () => zoom(view.span / 2, at), "=": () => zoom(view.span / 2, at), "-": () => zoom(Math.min(view.span * 2, 1e6), at) }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -347,7 +369,7 @@ window.__tvClip = function (k) {
     show() {
       if (D.open) return;
       if (C.start === null || C.start < first()) { C.start = last() - C.len; C.end = last(); setLength(C.len); at = C.start; view.span = 600; view.a = last(); }
-      shown = ""; D.showModal(); muted = muteLive(true); say(); draw(); $("play").focus({ preventScroll: true });
+      shown = ""; D.showModal(); muted = muteLive(true); readSound(); drawSound(); say(); draw(); $("play").focus({ preventScroll: true });
     }
   };
 };

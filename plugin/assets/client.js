@@ -350,7 +350,7 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && sheet) { e.stopPropagation(); return open(""); }
-    if (e.key === "Tab" && sheet) {   // 焦點留在抽屜內
+    if (e.key === "Tab" && sheet && !root.querySelector("dialog[open]")) {   // 焦點留在抽屜內；剪片段的視窗由瀏覽器自己處理
       var f = [].filter.call(panel.querySelectorAll("button:not(:disabled), input:not(:disabled), a[href]"), function (b) { return b.offsetParent && b.tabIndex >= 0; });
       var edge = e.shiftKey ? f[0] : f[f.length - 1];
       if (document.activeElement === edge || document.activeElement === panel && e.shiftKey || !panel.contains(document.activeElement)) {

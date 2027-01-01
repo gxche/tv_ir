@@ -250,14 +250,14 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kr-field, #tv-remote .kr-panel fieldset { border: 0; margin: 20px 0 0; padding: 0; }
 #tv-remote .kr-panel > .kr-field:first-child { margin-top: 0; }
 #tv-remote .kr-ends { grid-column: 1 / -1; display: flex; justify-content: space-between; }
-#tv-remote .kr-panel input[type="range"] { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; --a: 0%; --b: 100%; }
-#tv-remote .kr-panel input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5c5c5c var(--a), #fff var(--a) var(--b), #5c5c5c var(--b)); }
-#tv-remote .kr-panel input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5c5c5c var(--a), #fff var(--a) var(--b), #5c5c5c var(--b)); }
-#tv-remote .kr-panel input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 50%; background: #fff; border: 6px solid var(--kt-sheet); outline: 2px solid #fff; outline-offset: -2px; }
-#tv-remote .kr-panel input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 6px solid var(--kt-sheet); outline: 2px solid #fff; outline-offset: -2px; }
-#tv-remote .kr-panel input[type="range"]:focus-visible { outline: none; }
-#tv-remote .kr-panel input[type="range"]:focus-visible::-webkit-slider-thumb { outline-width: 4px; }
-#tv-remote .kr-panel input[type="range"]:focus-visible::-moz-range-thumb { outline-width: 4px; }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"] { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; --a: 0%; --b: 100%; }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5c5c5c var(--a), #fff var(--a) var(--b), #5c5c5c var(--b)); }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5c5c5c var(--a), #fff var(--a) var(--b), #5c5c5c var(--b)); }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 50%; background: #fff; border: 6px solid var(--kt-sheet); outline: 2px solid #fff; outline-offset: -2px; }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 6px solid var(--kt-sheet); outline: 2px solid #fff; outline-offset: -2px; }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"]:focus-visible { outline: none; }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"]:focus-visible::-webkit-slider-thumb { outline-width: 4px; }
+#tv-remote :is(.kr-panel, .kc-vol) input[type="range"]:focus-visible::-moz-range-thumb { outline-width: 4px; }
 #tv-remote .kr-panel input:disabled { opacity: .45; cursor: default; }
 #tv-remote .kr-panel button { min-height: 48px; padding: 0 20px; border-radius: 24px; background: var(--kt-key); white-space: nowrap; }
 #tv-remote .kr-panel button:hover:not(:disabled) { background: var(--kt-key-hover); }
@@ -319,6 +319,14 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kc-move button { flex: 1 1 44px; padding: 0; }
 #tv-remote .kc-move .kc-play { flex: 1.4 1 56px; background: #fff; color: #000; display: grid; place-items: center; }
 #tv-remote .kc-move .kc-play:hover:not(:disabled) { background: #ddd; }
+/* 預覽音量：有滑鼠或觸控板才顯示（含觸控筆電），手機用機身的音量鍵 */
+#tv-remote .kc-vol { display: none; flex: 1 1 130px; align-items: center; gap: 4px; }
+#tv-remote .kc-vol button { flex: none; width: 44px; padding: 0; display: grid; place-items: center; background: none; }
+#tv-remote .kc-vol input[type="range"] { flex: 1 1 0; min-width: 0; }
+@media (any-hover: hover) and (any-pointer: fine) {
+  #tv-remote .kc-vol:not([hidden]) { display: flex; } #tv-remote .kc-move { flex-basis: 248px; }
+  @media (max-width: 520px) { #tv-remote .kc-move { flex-basis: 100%; } }   /* 放不下就自己一列，不擠壓按鈕 */
+}
 #tv-remote .kc-at { flex: none; }
 #tv-remote .kc-at label { position: absolute; clip-path: inset(50%); }
 #tv-remote .kc-marks { display: flex; gap: 8px; flex: 1 1 100%; }
@@ -329,7 +337,7 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
 #tv-remote .kc .kc-clock { width: 86px; padding: 0; text-align: center; }
 #tv-remote .kc .kc-text { width: 100%; padding: 0 14px; font-size: 16px; font-weight: 400; }
 #tv-remote .kc .kc-text::placeholder { color: var(--kt-dim); opacity: 1; }
-#tv-remote .kc input:hover { background: #383838; }
+#tv-remote .kc input:not([type="range"]):hover { background: #383838; }
 #tv-remote .kc :is(input, .kc-grip):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 /* 時間軸：左右各留 24px 給把手，把手在選取範圍的外側，範圍再短也不會疊在一起 */
 #tv-remote .kc-time { grid-area: time; position: relative; padding: 10px 24px 0; user-select: none; -webkit-user-select: none; }
@@ -383,6 +391,7 @@ html.kt.kt-mchat #tv-remote .kt-hint { top: calc(var(--kt-vt, 0px) + env(safe-ar
   #tv-remote .kc-at { display: flex; align-items: center; gap: 10px; } #tv-remote .kc-at label { position: static; clip-path: none; }
   #tv-remote .kc-ctrl { justify-content: center; gap: 8px 20px; padding-top: 14px; }
   #tv-remote .kc-move { flex: none; } #tv-remote .kc-move button { flex: none; width: 56px; min-height: 48px; border-radius: 24px; } #tv-remote .kc-move .kc-play { flex: none; width: 76px; }
+  #tv-remote .kc-vol { flex: none; width: clamp(120px, 100vw - 780px, 168px); }
   #tv-remote .kc-marks { flex: none; } #tv-remote .kc-marks button { padding: 0 20px; }
   #tv-remote .kc-side { overflow-y: auto; gap: 16px; padding: 0 4px 0 0; scrollbar-width: thin; scrollbar-color: #666 transparent; }
   #tv-remote .kc-row { grid-template-columns: 1fr auto; } #tv-remote .kc-by { grid-column: 1 / -1; }
