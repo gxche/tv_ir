@@ -3,7 +3,7 @@
 window.__tvClip = function (k) {
   "use strict";
   Object.assign(k.english, {
-    "剪片段": "Clip", "已經播完、只想留一段，在這裡剪。還在播、要錄到播完，用「往前補」。": "Already over and you want a part? Clip it here. Still on? Use From earlier.", "關閉": "Close", "播放": "Play", "暫停": "Pause", "音量": "Volume", "靜音": "Mute", "取消靜音": "Unmute", "目前": "Now at", "目前時間": "Current position", "設為開始": "Set start", "設為結束": "Set end",
+    "剪片段": "Clip", "還在播、要錄完用「往前補」": "Still on? Use From earlier.", "關閉": "Close", "播放": "Play", "暫停": "Pause", "音量": "Volume", "靜音": "Mute", "取消靜音": "Unmute", "目前": "Now at", "目前時間": "Current position", "設為開始": "Set start", "設為結束": "Set end",
     "整天": "All day", "1 小時": "1 hour", "10 分鐘": "10 min", "1 分鐘": "1 min", "5 分鐘": "5 min", "30 分鐘": "30 min", "選取範圍": "Selection", "時間軸範圍": "Timeline range", "長度": "Length", "開頭": "Start", "結尾": "End",
     "預覽選取範圍": "Preview selection", "停止預覽": "Stop preview", "剪下來": "Save clip", "移動 {0} 秒": "Move {0} seconds", "開始{0} 秒": "Start {0} s", "結束{0} 秒": "End {0} s", "{0} 秒": "{0} s",
     "時間以主機時間為準，實際內容請看畫面。": "Times follow the recorder's clock; check the picture for the exact moment. ", "約 {0}。": "About {0}. ",
@@ -23,7 +23,7 @@ window.__tvClip = function (k) {
 
   const D = document.createElement("dialog"); D.className = "kc"; D.tabIndex = -1; D.setAttribute("aria-label", t("剪片段"));
   D.innerHTML = `
-    <header class="kc-head"><h2>${t("剪片段")}</h2><p class="kr-dim">${t("已經播完、只想留一段，在這裡剪。還在播、要錄到播完，用「往前補」。")}</p><button type="button" class="kc-x" id="kc-x" aria-label="${t("關閉")}">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button></header>
+    <header class="kc-head"><h2>${t("剪片段")}</h2><p class="kr-dim">${t("還在播、要錄完用「往前補」")}</p><button type="button" class="kc-x" id="kc-x" aria-label="${t("關閉")}">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button></header>
     <div class="kc-stage" id="kc-stage"><img id="kc-img" alt="" hidden><p id="kc-none"></p><i class="kc-spin" aria-hidden="true"></i></div>
     <div class="kc-ctrl">
       <div class="kc-move">${by(-10, "移動 {0} 秒")}${by(-1, "移動 {0} 秒")}<button type="button" class="kc-play" id="kc-play"></button>${by(1, "移動 {0} 秒")}${by(10, "移動 {0} 秒")}</div>
