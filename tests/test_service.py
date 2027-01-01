@@ -16,6 +16,7 @@ class FakeSerial:
 
 sys.modules["serial"] = types.SimpleNamespace(Serial=FakeSerial, SerialException=type("SerialException", (Exception,), {}))
 os.environ["DATA_DIR"] = tempfile.mkdtemp()
+os.environ["KEEPALIVE_URL"] = "https://sso.example.com/me"
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "service"))
 import tv_remote as t
 
@@ -73,6 +74,10 @@ class Service(unittest.TestCase):
         self.assertTrue(t.recording())
         t.last_rec = {"end": time.time() - 1}
         self.assertIsNone(t.recording())
+
+    def test_page_gets_the_keepalive_url(self):
+        self.assertEqual(t.state()["links"]["keepalive"], "https://sso.example.com/me")
+        self.assertEqual(t.state()["links"]["login"], "")   # 沒設定就是空的，觀看頁不會送
 
     def test_only_standard_nec(self):
         self.assertTrue(t.is_nec(nec(5)))

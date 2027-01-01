@@ -46,6 +46,7 @@
   var typed = "", typedTimer, confirming = false, confirmTimer, msgTimer, idleTimer;
   var waitUntil = 0, waitTimer, unread = 0, bootUntil = 0, sheet = "", chat = false, opener = null;
   var askSso = true;   // 還沒問過 SSO 是否已登入
+  var KEEP = 4 * 3600 * 1000, keptAt = 0;   // 多久回報一次使用中、上次回報的時間
   var user, recorder = null;   // user：登入的帳號；"" 是訪客，undefined 是還不知道
 
   var icon = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
@@ -461,6 +462,13 @@
     f.onload = function () { f.remove(); refresh(); };
     document.body.appendChild(f);
   }
+  // 登入系統只把打開它自己的頁面算成「有在用」，所以由這裡代為回報，只看電視的人才不會被登出。
+  // 不讀回應，也不需要對方開放 CORS；失敗就等下一次
+  function keepSignedIn() {
+    if (!link("keepalive") || Date.now() - keptAt < KEEP) return;
+    keptAt = Date.now();
+    fetch(link("keepalive"), { mode: "no-cors", credentials: "include", cache: "no-store" }).catch(function () {});
+  }
   function refresh() {
     if (document.hidden || busy) return;
     checkChat();
@@ -474,6 +482,7 @@
       state = r[0]; online = !!r[1].online; viewers = r[1].viewerCount || 0;
       watchVideo();
       user = who;
+      keepSignedIn();
       if (link("login")) {
         if (syncChatName()) return;
         if (!first && !was !== !user) { if (!user) closeChat(); else return location.reload(); }   // 在別的分頁登入了：重新載入才會有聊天
