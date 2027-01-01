@@ -13,6 +13,6 @@
       "/admin/*": { "title": "遙控器設定", "icon": "gear" }
     }
   },
-  "scripts": ["clip.js", "rec.js", "client.js"],
-  "styles": ["client.css"]
+  "scripts": ["clip.js", "rec.js", "client.js", "pwa.js"],
+  "styles": ["client.css", "pwa.css"]
 }

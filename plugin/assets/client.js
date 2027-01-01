@@ -491,6 +491,7 @@
         if (first && user && wanted === "rec" && link("rec")) setTimeout(open, 0, "rec");
       }
       if (failed) { failed = false; say(""); }
+      document.dispatchEvent(new Event("tv-remote:ok"));   // pwa.js 用來判斷連線是否中斷
       if (online) bootUntil = 0;
       if (online && old && state.current && old !== state.current) waiting();   // 別人換了台
       render();
