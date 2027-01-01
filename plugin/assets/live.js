@@ -27,6 +27,20 @@
   }
   window.__tvMuteLive = muteLive;
 
+  /* ---------- 彩條：機上盒關機後擷取卡輸出八色彩條，判斷方式同 tv_stream.py。影片、圖片都能看 ---------- */
+  var BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255], [0, 0, 0]], probe;
+  function isBars(v) {
+    try {
+      if (v.readyState < 2) return false;   // 影片還沒有畫面
+      if (!probe) { var c = document.createElement("canvas"); c.width = 8; c.height = 4; probe = c.getContext("2d", { willReadFrequently: false }); }   // 每一格都看：留在 GPU 縮小只讀 32 點，比整格轉到 CPU 快兩倍以上
+      probe.drawImage(v, 0, 0, 8, 4);
+      var d = probe.getImageData(0, 0, 8, 4).data;
+      for (var i = 0; i < 32; i++) for (var k = 0; k < 3; k++) if (Math.abs(d[i * 4 + k] - BARS[i % 8][k]) >= 60) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+  window.__tvBars = isBars;
+
   /* ---------- 主要直播播到哪個時刻（伺服器時間，毫秒）；讀不到是 null ---------- */
   function playedTo(v) {
     try {
@@ -64,7 +78,7 @@
     });
   }
 
-  /* ---------- k：url()、can()（現在能不能操作）、changed(on)、t ---------- */
+  /* ---------- k：url()、can()（現在能不能操作）、changed(on)、dark()（機上盒已經關了）、t ---------- */
   window.__tvLive = function (k) {
     var canvas = document.createElement("canvas"), tag = document.createElement("div"), back = document.createElement("button"), ctx = canvas.getContext("2d");
     canvas.className = "kl-view"; canvas.setAttribute("aria-hidden", "true");
@@ -72,7 +86,7 @@
     var name = document.createElement("span"); name.textContent = k.t("即時畫面，沒有聲音"); name.setAttribute("role", "status");
     tag.append(name, back);
     var want = false, shown = false, panel = false, muted = false, conn = null, timer = 0;
-    var acted = 0, sent = 0, settle = 0, tryAt = 0, frameAt = 0, off = null, best = Infinity, slow = 0;   // acted：最後一次操作；sent：最後一次送出按鍵；off：這台裝置的時鐘比伺服器快多少（含傳輸時間）
+    var acted = 0, sent = 0, settle = 0, tryAt = 0, frameAt = 0, off = null, best = Infinity, slow = 0, barsAt = 0;   // acted：最後一次操作；sent：最後一次送出按鍵；off：這台裝置的時鐘比伺服器快多少（含傳輸時間）
 
     function drop() { if (conn) { var c = conn; conn = null; c.abort(); } }
     function show() {
@@ -106,7 +120,11 @@
         if (drawing || !next || conn !== me) return;
         var blob = next; next = null; drawing = true;
         createImageBitmap(blob).then(function (img) {
-          if (conn === me) {
+          if (conn === me && isBars(img)) {   // 彩條不畫，停在上一格；持續下去就由 tick 當成沒有新畫面，回到主要直播
+            barsAt = barsAt || Date.now();
+            if (Date.now() - barsAt > 1000) k.dark();
+          } else if (conn === me) {
+            barsAt = 0;
             if (!shown) show();
             if (canvas.width !== img.width || canvas.height !== img.height) { canvas.width = img.width; canvas.height = img.height; }
             ctx.drawImage(img, 0, 0);
@@ -154,7 +172,7 @@
       acted = Date.now();
       if (ms !== undefined) { sent = acted; settle = ms; }
       if (want || !k.url() || !k.can() || !window.createImageBitmap || !window.ReadableStream) return;
-      want = true; best = Infinity; slow = 0;
+      want = true; best = Infinity; slow = barsAt = 0;
       timer = setInterval(tick, 250);
       connect();
     }

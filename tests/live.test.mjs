@@ -3,8 +3,10 @@ import test from "node:test"; import assert from "node:assert"; import fs from "
 const SRC = fs.readFileSync(new URL("../plugin/assets/live.js", import.meta.url), "utf8");
 
 function world({ status = 200, type = "application/octet-stream", url = "/now/live.mjpg" } = {}) {
-  const w = { now: 1e12, asked: [], drawn: [], aborted: 0, changed: [], can: true, feed: null, end: null, tick: null, store: { owncast_volume: "0.8" } };
-  const el = () => ({ dataset: {}, classList: { add() {}, remove() {} }, style: {}, append() {}, setAttribute() {}, getContext: () => ({ drawImage: (i) => w.drawn.push(i.text) }), remove() { this.isConnected = false; } });
+  const w = { now: 1e12, asked: [], drawn: [], dark: 0, aborted: 0, changed: [], can: true, feed: null, end: null, tick: null, store: { owncast_volume: "0.8" } };
+  // 看彩條用的小畫布沒有 className；名稱是 bars 的畫面讀出來就是八色彩條
+  const BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255], [0, 0, 0]];
+  const el = () => ({ dataset: {}, classList: { add() {}, remove() {} }, style: {}, append() {}, setAttribute() {}, getContext() { let seen; return { drawImage: (i) => { seen = i.text; if (this.className) w.drawn.push(i.text); }, getImageData: () => ({ data: Array.from({ length: 128 }, (_, k) => seen === "bars" && k % 4 < 3 ? BARS[(k >> 2) % 8][k % 4] : 128) }) }; }, remove() { this.isConnected = false; } });
   const video = { muted: false, paused: false, currentTime: 100, after: (...e) => e.forEach((x) => { x.isConnected = true; }), play: async () => {} };
   // 主要直播：播放器的第 100 秒是 12 秒前收到的
   const seg = { start: 100, dateTimeObject: new Date(w.now - 12000) };
@@ -17,7 +19,7 @@ function world({ status = 200, type = "application/octet-stream", url = "/now/li
     createImageBitmap: async (b) => ({ width: 2, height: 2, text: await b.text(), close() {} }),
     fetch: async (u) => { w.asked.push(u); return { ok: status === 200, status, headers: new Headers({ "Content-Type": type }), body: new ReadableStream({ start(c) { w.feed = (s) => c.enqueue(typeof s === "string" ? Buffer.from(s) : s); w.end = () => c.close(); } }) }; } };
   g.window = g; vm.runInNewContext(SRC, g);
-  w.video = video; w.live = g.__tvLive({ t: (s) => s, url: () => url, can: () => w.can, changed: (on) => w.changed.push(on) });
+  w.video = video; w.live = g.__tvLive({ t: (s) => s, url: () => url, can: () => w.can, dark: () => w.dark++, changed: (on) => w.changed.push(on) });
   w.pass = async (ms) => { for (let t = 0; t < ms; t += 250) { w.now += 250; if (!video.paused) video.currentTime += .25; if (w.onstep) w.onstep(); await settle(); if (w.tick) w.tick(); await settle(); } };
   return w;
 }
@@ -64,4 +66,13 @@ test("a connection that falls behind is reopened once, then given up", async () 
   assert.equal(w.asked.length, 1, "短暫落後不算");
   late = 2000; await w.pass(1750); assert.equal(w.asked.length, 2); late = 0; await w.pass(1000); assert.ok(w.live.on, "重開後正常就繼續");
   late = 2000; await w.pass(3000); assert.ok(!w.live.on); assert.equal(w.asked.length, 2);
+});
+test("colour bars are never drawn: hold the last picture, then return to the main stream", async () => {
+  const w = world(); let now = "f"; w.onstep = () => w.feed && w.tick && w.feed(frame(now, w));
+  w.live.panel(true); await settle(); await w.pass(1000); assert.ok(w.live.on);
+  now = "bars"; await w.pass(1000); now = "f"; await w.pass(1000); assert.ok(w.live.on && !w.dark, "閃一下不算關機");
+  now = "bars"; await w.pass(2000); assert.ok(w.live.on && w.dark > 0, "先停在上一格，同時通知不要再按電源");
+  await w.pass(2000); assert.ok(!w.live.on && !w.video.muted);
+  w.live.touch(0); await settle(); await w.pass(4000); assert.ok(!w.live.on); assert.deepEqual(w.changed, [true, false], "關機後再按鍵也不會打開");
+  assert.ok(!w.drawn.includes("bars"));
 });
